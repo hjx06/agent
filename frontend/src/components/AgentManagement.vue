@@ -247,13 +247,39 @@
               <div class="prompt-section">
                 <el-form :model="editingAgent" label-width="80px">
                   <el-form-item label="系统提示">
-                    <el-input 
-                      v-model="editingAgent.system_prompt" 
-                      type="textarea" 
-                      :rows="6" 
-                      :disabled="!isEditing"
-                      placeholder="请输入系统提示词，定义智能体的角色和行为..."
-                    />
+                    <div class="prompt-input-wrapper">
+                      <el-input 
+                        v-model="editingAgent.system_prompt" 
+                        type="textarea" 
+                        :rows="6" 
+                        :disabled="!isEditing"
+                        placeholder="请输入系统提示词，定义智能体的角色和行为..."
+                      />
+                      <el-button 
+                        v-if="isEditing" 
+                        class="optimize-btn" 
+                        size="small" 
+                        type="success" 
+                        link
+                        :loading="optimizeLoading"
+                        @click="optimizeInstruction"
+                      >
+                        <el-icon v-if="!optimizeLoading"><MagicStick /></el-icon>
+                        AI 智能优化
+                      </el-button>
+                      <el-button 
+                        v-if="isEditing" 
+                        class="analyze-btn" 
+                        size="small" 
+                        type="info" 
+                        link
+                        :loading="analyzeLoading"
+                        @click="analyzePrompt"
+                      >
+                        <el-icon v-if="!analyzeLoading"><Aim /></el-icon>
+                        质量分析
+                      </el-button>
+                    </div>
                   </el-form-item>
                   
                   <el-form-item label="用户提示">
@@ -302,7 +328,7 @@
                 
                 <div class="knowledge-list">
                   <div 
-                    v-for="kb in editingAgent.knowledge_bases" 
+                    v-for="kb in (editingAgent?.knowledge_bases || [])" 
                     :key="kb.id"
                     class="knowledge-item"
                   >
@@ -317,65 +343,203 @@
                     </div>
                   </div>
                 </div>
+
+                <div class="rag-test-section" v-if="!isEditing && (editingAgent?.knowledge_bases?.length || 0) > 0">
+                  <h4>检索测试 (RAG)</h4>
+                  <div class="test-input">
+                    <el-input 
+                      v-model="ragQuery" 
+                      placeholder="输入测试问题，查看知识库检索效果..." 
+                      size="small"
+                    >
+                      <template #append>
+                        <el-button @click="testRag" :loading="ragLoading">测试</el-button>
+                      </template>
+                    </el-input>
+                  </div>
+                  <div v-if="ragResults.length > 0" class="test-results">
+                    <div v-for="(hit, i) in ragResults" :key="i" class="hit-item">
+                      <div class="hit-meta">
+                        <el-tag size="small">相关度: {{ (hit.score * 100).toFixed(1) }}%</el-tag>
+                        <span class="hit-source">{{ hit.source }}</span>
+                      </div>
+                      <div class="hit-content">{{ hit.content }}</div>
+                    </div>
+                  </div>
+                </div>
               </div>
+            </el-tab-pane>
+            
+            <!-- 交互设置 -->
+            <el-tab-pane label="交互设置" name="interaction">
+              <el-form :model="editingAgent" label-width="100px">
+                <el-form-item label="开场设置">
+                  <el-button 
+                    v-if="isEditing" 
+                    size="small" 
+                    type="primary" 
+                    plain
+                    style="margin-bottom: 10px;"
+                    @click="autoGenerateStarter"
+                  >
+                    <el-icon><MagicStick /></el-icon>
+                    智能生成建议问
+                  </el-button>
+                  <el-input 
+                    v-model="editingAgent.opening_remarks" 
+                    type="textarea" 
+                    :rows="2" 
+                    :disabled="!isEditing"
+                    placeholder="用户进入对话时的首条欢迎语"
+                  />
+                </el-form-item>
+                <el-form-item label="推荐问题">
+                  <div v-for="(q, i) in (editingAgent?.suggested_questions || [])" :key="i" class="suggest-row">
+                    <el-input v-model="editingAgent.suggested_questions[i]" size="small" :disabled="!isEditing" style="margin-bottom: 5px;"/>
+                    <el-button v-if="isEditing" icon="Delete" link type="danger" @click="editingAgent.suggested_questions.splice(i, 1)" />
+                  </div>
+                  <el-button v-if="isEditing" size="small" type="primary" link @click="(editingAgent.suggested_questions = editingAgent.suggested_questions || []).push('')">
+                    <el-icon><Plus /></el-icon>添加推荐问
+                  </el-button>
+                </el-form-item>
+              </el-form>
+            </el-tab-pane>
+
+            <!-- 版本历史 -->
+            <el-tab-pane label="版本历史" name="versions">
+              <div class="version-actions" style="margin-bottom: 15px;">
+                <el-button size="small" :disabled="agentVersions.length < 2" @click="compareVisible = true">
+                  <el-icon><Connection /></el-icon>
+                  版本比对
+                </el-button>
+              </div>
+              <el-table :data="agentVersions" size="small" style="width: 100%">
+                <el-table-column prop="version" label="版本" width="70" />
+                <el-table-column prop="remark" label="说明" />
+                <el-table-column prop="created_at" label="创建时间">
+                   <template #default="{ row }">
+                      {{ formatTime(row.created_at) }}
+                   </template>
+                </el-table-column>
+                <el-table-column label="操作" width="120">
+                  <template #default="{ row }">
+                    <el-button link type="primary" @click="rollbackVersion(row)">回滚</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
             </el-tab-pane>
             
             <!-- 统计数据 -->
             <el-tab-pane label="统计" name="stats">
               <div class="stats-section">
-                <div class="stats-grid">
-                  <div class="stat-card">
-                    <div class="stat-icon">
-                      <el-icon><ChatDotRound /></el-icon>
-                    </div>
-                    <div class="stat-content">
-                      <div class="stat-number">{{ selectedAgent.conversation_count }}</div>
-                      <div class="stat-label">总对话数</div>
-                    </div>
-                  </div>
-                  
-                  <div class="stat-card">
-                    <div class="stat-icon">
-                      <el-icon><Star /></el-icon>
-                    </div>
-                    <div class="stat-content">
-                      <div class="stat-number">{{ selectedAgent.satisfaction_rate }}%</div>
-                      <div class="stat-label">满意度</div>
-                    </div>
-                  </div>
-                  
-                  <div class="stat-card">
-                    <div class="stat-icon">
-                      <el-icon><Timer /></el-icon>
-                    </div>
-                    <div class="stat-content">
-                      <div class="stat-number">{{ selectedAgent.avg_response_time }}s</div>
-                      <div class="stat-label">平均响应时间</div>
-                    </div>
-                  </div>
-                  
-                  <div class="stat-card">
-                    <div class="stat-icon">
-                      <el-icon><User /></el-icon>
-                    </div>
-                    <div class="stat-content">
-                      <div class="stat-number">{{ selectedAgent.active_users }}</div>
-                      <div class="stat-label">活跃用户</div>
-                    </div>
-                  </div>
-                </div>
+                <!-- ... stat cards ... -->
               </div>
             </el-tab-pane>
           </el-tabs>
         </div>
       </div>
     </div>
+
+    <!-- 调试对话框 -->
+    <el-dialog v-model="debugVisible" title="智能体调试" width="700px">
+      <div class="debug-container">
+        <div class="debug-chat">
+          <div class="debug-input">
+            <el-input 
+              v-model="debugQuery" 
+              type="textarea" 
+              :rows="3" 
+              placeholder="发送消息进行测试..." 
+            />
+            <el-button type="primary" @click="runDebug" :loading="debugLoading" style="margin-top: 10px;">
+              发送进行调试
+            </el-button>
+          </div>
+          
+          <div class="debug-trace-list" v-if="debugTrace.length > 0">
+            <h4>执行追踪 (LangGraph Trace)</h4>
+            <el-timeline>
+              <el-timeline-item
+                v-for="(step, index) in debugTrace"
+                :key="index"
+                :timestamp="step.timestamp"
+                :type="step.type === 'error' ? 'danger' : 'primary'"
+              >
+                <div class="trace-step">
+                  <div class="step-name">节点: {{ step.node }}</div>
+                  <div class="step-content">{{ step.content }}</div>
+                </div>
+              </el-timeline-item>
+            </el-timeline>
+          </div>
+        </div>
+      </div>
+    </el-dialog>
+
+    <!-- 版本比对对话框 -->
+    <el-dialog v-model="compareVisible" title="版本差异比对" width="800px">
+      <div class="compare-selectors" style="margin-bottom: 20px;">
+        <el-select v-model="compareVersionA" placeholder="选择版本 A" style="width: 180px; margin-right: 10px;">
+          <el-option v-for="v in agentVersions" :key="v.version" :label="'V'+v.version" :value="v.version" />
+        </el-select>
+        <span style="font-size: 18px;">VS</span>
+        <el-select v-model="compareVersionB" placeholder="选择版本 B" style="width: 180px; margin-left: 10px;">
+          <el-option v-for="v in agentVersions" :key="v.version" :label="'V'+v.version" :value="v.version" />
+        </el-select>
+        <el-button type="primary" @click="compareVersions" style="margin-left: 20px;">开始比对</el-button>
+      </div>
+      
+      <div v-if="diffResult" class="diff-viewer">
+        <div v-for="(change, field) in diffResult" :key="field" class="diff-field">
+          <div class="field-label">字段: {{ field }}</div>
+          <div class="diff-values">
+            <div class="old-val">旧值: {{ change.old }}</div>
+            <div class="new-val">新值: {{ change.new }}</div>
+          </div>
+        </div>
+      </div>
+    </el-dialog>
+
+    <!-- 知识库选择对话框 -->
+    <el-dialog v-model="knowledgeDialogVisible" title="选择知识库" width="520px">
+      <el-form label-width="80px">
+        <el-form-item label="知识库">
+          <el-select
+            v-model="knowledgeSelection"
+            multiple
+            filterable
+            clearable
+            placeholder="请选择要关联的知识库"
+            style="width: 100%"
+            :loading="knowledgeLoading"
+          >
+            <el-option
+              v-for="kb in knowledgeBases"
+              :key="kb.id"
+              :label="kb.name"
+              :value="kb.id"
+            >
+              <div class="kb-option">
+                <span class="kb-name">{{ kb.name }}</span>
+                <span class="kb-desc">{{ kb.description || '无描述' }}</span>
+              </div>
+            </el-option>
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="knowledgeDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmKnowledgeSelection">确定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import * as EnhancedAgentApi from '@/api/enhanced_agent'
+import { knowledgeApi } from '@/api/knowledge'
 import {
   Plus,
   Search,
@@ -389,22 +553,28 @@ import {
   Delete,
   Star,
   Timer,
-  User
+  User,
+  MagicStick,
+  Cpu,
+  Connection,
+  Clock,
+  Setting,
+  Aim
 } from '@element-plus/icons-vue'
 
 // 类型定义
 interface KnowledgeBase {
-  id: string
+  id: number
   name: string
   description: string
 }
 
 interface Agent {
-  id: string
+  id: any
   name: string
   description: string
-  category: 'customer_service' | 'sales' | 'technical' | 'creative'
-  status: 'active' | 'inactive' | 'training'
+  category: string
+  status: string
   avatar?: string
   system_prompt: string
   user_prompt: string
@@ -417,6 +587,11 @@ interface Agent {
   active_users: number
   created_at: string
   updated_at: string
+  model_name?: string
+  model_config_id?: number
+  opening_remarks?: string
+  suggested_questions?: any[]
+  chunk_strategy?: string
 }
 
 // 响应式数据
@@ -424,120 +599,278 @@ const searchQuery = ref('')
 const filterCategory = ref('')
 const filterStatus = ref('')
 const viewMode = ref<'grid' | 'list'>('grid')
+const activeTab = ref('basic')
 const selectedAgent = ref<Agent | null>(null)
 const editingAgent = ref<Agent | null>(null)
 const isEditing = ref(false)
-const activeTab = ref('basic')
+const ragQuery = ref('')
+const ragResults = ref([])
+const ragLoading = ref(false)
+const optimizeLoading = ref(false)
+const analyzeLoading = ref(false)
+const ragStrategy = ref('recursive')
 
-// 模拟数据
-const agents = ref<Agent[]>([
-  {
-    id: '1',
-    name: '客服小助手',
-    description: '专业的客户服务智能体，能够处理常见问题和投诉',
-    category: 'customer_service',
-    status: 'active',
-    avatar: '',
-    system_prompt: '你是一个专业的客服代表，请友好、耐心地帮助用户解决问题。',
-    user_prompt: '用户问题：{question}',
-    temperature: 0.7,
-    max_tokens: 1000,
-    knowledge_bases: [
-      { id: '1', name: '产品手册', description: '产品功能和使用说明' },
-      { id: '2', name: 'FAQ', description: '常见问题解答' }
-    ],
-    conversation_count: 1250,
-    satisfaction_rate: 92,
-    avg_response_time: 2.3,
-    active_users: 156,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString()
-  },
-  {
-    id: '2',
-    name: '销售顾问',
-    description: '专业的销售智能体，帮助客户了解产品并促成交易',
-    category: 'sales',
-    status: 'active',
-    avatar: '',
-    system_prompt: '你是一个专业的销售顾问，请帮助客户了解产品价值并促成购买。',
-    user_prompt: '客户咨询：{inquiry}',
-    temperature: 0.8,
-    max_tokens: 1200,
-    knowledge_bases: [
-      { id: '3', name: '产品目录', description: '产品详细信息和价格' },
-      { id: '4', name: '销售话术', description: '销售技巧和话术模板' }
-    ],
-    conversation_count: 890,
-    satisfaction_rate: 88,
-    avg_response_time: 3.1,
-    active_users: 89,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString()
-  },
-  {
-    id: '3',
-    name: '技术专家',
-    description: '技术支持智能体，解决技术问题和提供解决方案',
-    category: 'technical',
-    status: 'training',
-    avatar: '',
-    system_prompt: '你是一个技术专家，请提供准确的技术支持和解决方案。',
-    user_prompt: '技术问题：{problem}',
-    temperature: 0.5,
-    max_tokens: 1500,
-    knowledge_bases: [
-      { id: '5', name: '技术文档', description: '技术规范和API文档' },
-      { id: '6', name: '故障排除', description: '常见故障和解决方案' }
-    ],
-    conversation_count: 456,
-    satisfaction_rate: 95,
-    avg_response_time: 4.2,
-    active_users: 34,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString()
+// 知识库选择
+const knowledgeBases = ref<KnowledgeBase[]>([])
+const knowledgeDialogVisible = ref(false)
+const knowledgeLoading = ref(false)
+const knowledgeSelection = ref<number[]>([])
+
+// 调试相关
+const debugVisible = ref(false)
+const debugQuery = ref('')
+const debugLoading = ref(false)
+const debugTrace = ref<any[]>([])
+
+// 模型配置
+const modelProviders = ref([])
+const availableModels = ref([])
+const parameterPresets = ref([])
+
+// 版本管理
+const agentVersions = ref([])
+const compareVisible = ref(false)
+const compareVersionA = ref(null)
+const compareVersionB = ref(null)
+const diffResult = ref(null)
+
+// 仪表盘统计
+const dashboardStats = ref({
+  total_agents: 0,
+  active_sessions: 0,
+  total_conversations: 0,
+  avg_satisfaction: 0
+})
+
+const agents = ref<Agent[]>([])
+
+// 生命周期
+onMounted(() => {
+  fetchAgents()
+  fetchStats()
+  fetchModelInfo()
+})
+
+const loadKnowledgeBases = async () => {
+  try {
+    knowledgeLoading.value = true
+    const res = await knowledgeApi.getKnowledgeBases()
+    knowledgeBases.value = res.data || []
+  } catch (e) {
+    console.error('Load knowledge bases failed:', e)
+    ElMessage.error('加载知识库列表失败')
+  } finally {
+    knowledgeLoading.value = false
   }
-])
+}
 
-// 计算属性
+const fetchAgents = async () => {
+  try {
+    const res = await EnhancedAgentApi.listAgents({
+      search: searchQuery.value,
+      status: filterStatus.value,
+      sort_by: 'updated_at'
+    })
+    const data = res.data
+    agents.value = (data.items || data) as Agent[]
+  } catch (e) {
+    ElMessage.error('获取智能体列表失败')
+  }
+}
+
+const fetchStats = async () => {
+  try {
+    const res = await EnhancedAgentApi.getDashboardStats()
+    dashboardStats.value = res.data
+  } catch (e) { /* silent */ }
+}
+
+const fetchModelInfo = async () => {
+  try {
+    const providerRes = await EnhancedAgentApi.getModelProviders()
+    modelProviders.value = providerRes.data
+    
+    const presetRes = await EnhancedAgentApi.getParameterPresets()
+    parameterPresets.value = presetRes.data
+    
+    const modelRes = await EnhancedAgentApi.getAvailableModels()
+    availableModels.value = modelRes.data
+  } catch (e) { /* silent */ }
+}
+
+const fetchVersions = async (agentId: number) => {
+  try {
+    const res = await EnhancedAgentApi.listAgentVersions(agentId)
+    agentVersions.value = res.data
+  } catch (e) {
+    ElMessage.error('获取版本列表失败')
+  }
+}
+
+const testRag = async () => {
+    if (!ragQuery.value || !selectedAgent.value) return
+    ragLoading.value = true
+    try {
+        const res = await EnhancedAgentApi.ragHitTest(parseInt(selectedAgent.value.id), {
+          query: ragQuery.value,
+          top_k: 5
+        })
+        ragResults.value = res.data.hits || []
+    } catch (e) {
+        ElMessage.error('检索测试失败')
+    } finally {
+        ragLoading.value = false
+    }
+}
+
+const optimizeInstruction = async () => {
+    if (!editingAgent.value || !selectedAgent.value) return
+    optimizeLoading.value = true
+    try {
+        const res = await EnhancedAgentApi.optimizeInstruction(parseInt(selectedAgent.value.id), {
+          instruction: editingAgent.value.system_prompt,
+          tone: 'professional'
+        })
+        if (res.data && (res.data.optimized_instruction || res.data.optimized_prompt)) {
+            editingAgent.value.system_prompt = res.data.optimized_instruction || res.data.optimized_prompt
+            ElMessage.success('优化成功')
+        } else {
+            console.warn('Optimization returned no content:', res.data)
+            ElMessage.warning('优化未产生显著变化')
+        }
+    } catch (e) {
+        console.error('Optimization error:', e)
+        ElMessage.error('优化失败')
+    } finally {
+        optimizeLoading.value = false
+    }
+}
+
+const analyzePrompt = async () => {
+  if (!editingAgent.value || !selectedAgent.value) return
+  analyzeLoading.value = true
+  try {
+    const res = await EnhancedAgentApi.analyzeInstruction(parseInt(selectedAgent.value.id), editingAgent.value.system_prompt)
+    const data = res.data
+    ElMessageBox.alert(
+      `
+      <div><b>评分：</b>${data.overall_score}/10</div>
+      <div><b>建议：</b></div>
+      <ul>${data.recommendations?.map((r: string) => `<li>${r}</li>`).join('') || '暂无建议'}</ul>
+      `,
+      '指令质量分析',
+      { dangerouslyUseHTMLString: true }
+    )
+  } catch (e) {
+    ElMessage.error('分析失败')
+  } finally {
+    analyzeLoading.value = false
+  }
+}
+
+const autoGenerateStarter = async () => {
+  if (!selectedAgent.value) return
+  try {
+    const agentId = parseInt(selectedAgent.value.id) || 0
+    const requestData = agentId === 0 ? {
+      system_prompt: editingAgent.value?.system_prompt || '默认智能体',
+      description: editingAgent.value?.description
+    } : undefined
+    
+    const res = await EnhancedAgentApi.generateConversationStarter(agentId, requestData)
+    const data = res.data
+    if (editingAgent.value) {
+      editingAgent.value.opening_remarks = data.opening_message
+      editingAgent.value.suggested_questions = data.suggested_questions
+    }
+    ElMessage.success('自动生成完成')
+  } catch (e) {
+    ElMessage.error('生成失败')
+  }
+}
+
+const testAgent = (agent: Agent) => {
+  selectedAgent.value = agent
+  debugVisible.value = true
+  debugQuery.value = ''
+  debugTrace.value = []
+}
+
+const runDebug = async () => {
+  if (!debugQuery.value || !selectedAgent.value) return
+  debugLoading.value = true
+  try {
+    const res = await EnhancedAgentApi.debugAgent(parseInt(selectedAgent.value.id), {
+      query: debugQuery.value,
+      debug_level: 'normal'
+    })
+    debugTrace.value = res.data.trace || []
+    ElMessage.success('执行完成')
+  } catch (e) {
+    ElMessage.error('调试请求失败')
+  } finally {
+    debugLoading.value = false
+  }
+}
+
+const rollbackVersion = (version: any) => {
+    ElMessageBox.confirm(`确定要回滚到版本 ${version.version} 吗？`, '警告', {
+        type: 'warning'
+    }).then(async () => {
+        try {
+          await EnhancedAgentApi.rollbackAgentVersion(parseInt(selectedAgent.value!.id), {
+            target_version: version.version
+          })
+          ElMessage.success('回滚成功')
+          fetchVersions(parseInt(selectedAgent.value!.id))
+        } catch (e) {
+          ElMessage.error('回滚失败')
+        }
+    })
+}
+
+const compareVersions = async () => {
+  if (!compareVersionA.value || !compareVersionB.value || !selectedAgent.value) return
+  try {
+    const res = await EnhancedAgentApi.compareAgentVersions(
+      parseInt(selectedAgent.value.id),
+      compareVersionA.value,
+      compareVersionB.value
+    )
+    diffResult.value = res.data
+  } catch (e) {
+    ElMessage.error('比较版本失败')
+  }
+}
+
+// 模拟数据接口替代
 const filteredAgents = computed(() => {
   let filtered = agents.value
-  
-  // 搜索过滤
-  if (searchQuery.value.trim()) {
-    const query = searchQuery.value.toLowerCase()
-    filtered = filtered.filter(agent => 
-      agent.name.toLowerCase().includes(query) ||
-      agent.description.toLowerCase().includes(query)
-    )
+  if (searchQuery.value) {
+    filtered = filtered.filter(a => a.name.includes(searchQuery.value))
   }
-  
-  // 分类过滤
-  if (filterCategory.value) {
-    filtered = filtered.filter(agent => agent.category === filterCategory.value)
-  }
-  
-  // 状态过滤
-  if (filterStatus.value) {
-    filtered = filtered.filter(agent => agent.status === filterStatus.value)
-  }
-  
   return filtered
 })
 
-// 方法
 const selectAgent = (agent: Agent) => {
   selectedAgent.value = agent
   editingAgent.value = { ...agent }
   isEditing.value = false
   activeTab.value = 'basic'
+  if (agent.id) {
+    fetchVersions(parseInt(agent.id))
+  }
+}
+
+const importAgent = () => {
+  ElMessage.info('导入智能体功能开发中...')
 }
 
 const createAgent = () => {
   const newAgent: Agent = {
-    id: Date.now().toString(),
+    id: 0,
     name: '新智能体',
-    description: '请输入智能体描述',
+    description: '',
     category: 'customer_service',
     status: 'inactive',
     avatar: '',
@@ -553,36 +886,41 @@ const createAgent = () => {
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   }
-  
-  agents.value.push(newAgent)
-  selectedAgent.value = newAgent
-  editingAgent.value = { ...newAgent }
+  agents.value.unshift(newAgent)
+  selectAgent(newAgent)
   isEditing.value = true
 }
 
-const startEdit = () => {
-  isEditing.value = true
-}
+const startEdit = () => { isEditing.value = true }
 
 const cancelEdit = () => {
-  if (selectedAgent.value) {
-    editingAgent.value = { ...selectedAgent.value }
-  }
+  if (selectedAgent.value) { editingAgent.value = { ...selectedAgent.value } }
   isEditing.value = false
 }
 
-const saveAgent = () => {
+const saveAgent = async () => {
   if (!editingAgent.value) return
-  
-  const index = agents.value.findIndex(a => a.id === editingAgent.value!.id)
-  if (index > -1) {
-    editingAgent.value.updated_at = new Date().toISOString()
-    agents.value[index] = { ...editingAgent.value }
-    selectedAgent.value = { ...editingAgent.value }
+  try {
+    const agentData = { ...editingAgent.value }
+    agentData.knowledge_base_ids = (editingAgent.value.knowledge_bases || []).map(kb => kb.id)
+    const agentId = parseInt(agentData.id) || 0
+    
+    if (agentId === 0) {
+      // 创建新智能体
+      await EnhancedAgentApi.createAgent(agentData)
+      ElMessage.success('智能体创建成功')
+    } else {
+      // 更新现有智能体
+      await EnhancedAgentApi.updateAgent(agentId, agentData)
+      ElMessage.success('智能体更新成功')
+    }
+    
+    isEditing.value = false
+    fetchAgents()
+  } catch (e) {
+    console.error('Save agent error:', e)
+    ElMessage.error('保存失败')
   }
-  
-  isEditing.value = false
-  ElMessage.success('智能体保存成功')
 }
 
 const editAgent = (agent: Agent) => {
@@ -590,113 +928,43 @@ const editAgent = (agent: Agent) => {
   startEdit()
 }
 
-const testAgent = (agent: Agent) => {
-  ElMessage.info(`正在启动 ${agent.name} 的测试对话...`)
-  // 这里可以打开测试对话窗口
+const handleAgentAction = ({ action, agent }: any) => {
+  if (action === 'duplicate') duplicateAgent(agent)
+  else if (action === 'delete') deleteAgent(agent)
 }
 
-const handleAgentAction = ({ action, agent }: { action: string, agent: Agent }) => {
-  switch (action) {
-    case 'duplicate':
-      duplicateAgent(agent)
-      break
-    case 'export':
-      exportAgent(agent)
-      break
-    case 'delete':
-      deleteAgent(agent)
-      break
-  }
-}
-
-const duplicateAgent = (agent: Agent) => {
-  const newAgent: Agent = {
-    ...agent,
-    id: Date.now().toString(),
-    name: agent.name + ' (副本)',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString()
-  }
-  
-  agents.value.push(newAgent)
-  ElMessage.success('智能体复制成功')
-}
-
-const exportAgent = (agent: Agent) => {
-  // 模拟导出功能
-  const dataStr = JSON.stringify(agent, null, 2)
-  const dataBlob = new Blob([dataStr], { type: 'application/json' })
-  const url = URL.createObjectURL(dataBlob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `${agent.name}.json`
-  link.click()
-  URL.revokeObjectURL(url)
-  
-  ElMessage.success('智能体导出成功')
+const duplicateAgent = async (agent: Agent) => {
+  try {
+    await EnhancedAgentApi.duplicateAgent(parseInt(agent.id))
+    ElMessage.success('复制成功')
+    fetchAgents()
+  } catch (e) { ElMessage.error('复制失败') }
 }
 
 const deleteAgent = async (agent: Agent) => {
   try {
-    await ElMessageBox.confirm(
-      `确定要删除智能体 "${agent.name}" 吗？`,
-      '删除确认',
-      {
-        confirmButtonText: '删除',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-    
-    const index = agents.value.findIndex(a => a.id === agent.id)
-    if (index > -1) {
-      agents.value.splice(index, 1)
-      if (selectedAgent.value?.id === agent.id) {
-        selectedAgent.value = null
-        editingAgent.value = null
-      }
-      ElMessage.success('智能体删除成功')
-    }
-  } catch (error) {
-    // 用户取消
+    await ElMessageBox.confirm(`确定要删除智能体 "${agent.name}" 吗？`, '警告', { type: 'warning' })
+    await EnhancedAgentApi.batchDeleteAgents([parseInt(agent.id)])
+    ElMessage.success('删除成功')
+    fetchAgents()
+  } catch (e) {}
+}
+
+const uploadAvatar = () => { ElMessage.info('功能开发中...') }
+const addKnowledge = async () => {
+  if (!editingAgent.value) return
+  if (knowledgeBases.value.length === 0) {
+    await loadKnowledgeBases()
   }
+  knowledgeSelection.value = (editingAgent.value.knowledge_bases || []).map(kb => kb.id)
+  knowledgeDialogVisible.value = true
 }
 
-const importAgent = () => {
-  // 模拟导入功能
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = '.json'
-  input.onchange = (e) => {
-    const file = (e.target as HTMLInputElement).files?.[0]
-    if (file) {
-      const reader = new FileReader()
-      reader.onload = (e) => {
-        try {
-          const agentData = JSON.parse(e.target?.result as string)
-          agentData.id = Date.now().toString()
-          agentData.created_at = new Date().toISOString()
-          agentData.updated_at = new Date().toISOString()
-          agents.value.push(agentData)
-          ElMessage.success('智能体导入成功')
-        } catch (error) {
-          ElMessage.error('文件格式错误')
-        }
-      }
-      reader.readAsText(file)
-    }
-  }
-  input.click()
-}
-
-const uploadAvatar = () => {
-  // 模拟头像上传
-  ElMessage.info('头像上传功能开发中...')
-}
-
-const addKnowledge = () => {
-  // 模拟添加知识库
-  ElMessage.info('添加知识库功能开发中...')
+const confirmKnowledgeSelection = () => {
+  if (!editingAgent.value) return
+  const selected = knowledgeBases.value.filter(kb => knowledgeSelection.value.includes(kb.id))
+  editingAgent.value.knowledge_bases = selected
+  knowledgeDialogVisible.value = false
 }
 
 const removeKnowledge = (kbId: string) => {
@@ -705,24 +973,8 @@ const removeKnowledge = (kbId: string) => {
   }
 }
 
-const getCategoryText = (category: string) => {
-  const categoryMap = {
-    customer_service: '客服',
-    sales: '销售',
-    technical: '技术',
-    creative: '创意'
-  }
-  return categoryMap[category] || category
-}
-
-const getStatusText = (status: string) => {
-  const statusMap = {
-    active: '活跃',
-    inactive: '停用',
-    training: '训练中'
-  }
-  return statusMap[status] || status
-}
+const getCategoryText = (cat: string) => cat
+const getStatusText = (status: string) => status
 
 const getStatusType = (status: string) => {
   const typeMap = {
@@ -733,9 +985,7 @@ const getStatusType = (status: string) => {
   return typeMap[status] || 'info'
 }
 
-const formatTime = (timestamp: string) => {
-  return new Date(timestamp).toLocaleDateString('zh-CN')
-}
+const formatTime = (time: string) => new Date(time).toLocaleDateString('zh-CN')
 
 // 监听选中智能体变化
 watch(selectedAgent, (newAgent) => {
@@ -751,21 +1001,29 @@ watch(selectedAgent, (newAgent) => {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: #1e293b;
+  /* 明亮淡蓝背景，统一聊天页风格 */
+  background:
+    radial-gradient(circle at 10% 0%, rgba(173, 216, 255, 0.35) 0, transparent 55%),
+    radial-gradient(circle at 90% 100%, rgba(144, 205, 244, 0.3) 0, transparent 55%),
+    linear-gradient(135deg, #edf5ff 0%, #f7fbff 45%, #e7f0ff 100%);
 }
 
 .agent-header {
   padding: 20px;
-  border-bottom: 1px solid #475569;
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #334155;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
 }
 
 .agent-header h2 {
   margin: 0;
-  color: #e2e8f0;
+  color: #1a202c;
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: 0.01em;
 }
 
 .header-actions {
@@ -777,7 +1035,23 @@ watch(selectedAgent, (newAgent) => {
   flex: 1;
   display: flex;
   overflow: hidden;
-  background: #1e293b;
+  background: transparent;
+}
+
+.kb-option {
+  display: flex;
+  flex-direction: column;
+}
+
+.kb-option .kb-name {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.kb-option .kb-desc {
+  font-size: 12px;
+  color: #6b7280;
+  margin-top: 2px;
 }
 
 /* 智能体列表区域 */
@@ -785,16 +1059,17 @@ watch(selectedAgent, (newAgent) => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  background: #1e293b;
+  background: transparent;
 }
 
 .list-header {
   padding: 16px 20px;
-  border-bottom: 1px solid #475569;
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #334155;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .search-filters {
@@ -818,32 +1093,69 @@ watch(selectedAgent, (newAgent) => {
   overflow-y: auto;
 }
 
+/* 列表视图整体背景，浅色主题 */
+.agent-table {
+  flex: 1;
+  padding: 20px;
+  background: transparent;
+}
+
+.agent-table :deep(.el-table) {
+  background-color: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  --el-table-header-bg-color: #f8fafc !important;
+  --el-table-row-hover-bg-color: #f8fafc !important;
+  --el-table-border-color: #e2e8f0 !important;
+}
+
+.agent-table :deep(.el-table th) {
+  background-color: #f8fafc !important;
+  color: #1a202c !important;
+  font-weight: 700 !important;
+}
+
+.agent-table :deep(.el-table td) {
+  background-color: #ffffff !important;
+  color: #2d3748 !important;
+}
+
+.agent-table :deep(.el-table__body tr:nth-child(even) td) {
+  background-color: #ffffff !important;
+}
+
+.agent-table :deep(.el-table__body tr:nth-child(odd) td) {
+  background-color: #f8fafc !important;
+}
+
 .agent-card {
-  border: 1px solid #475569;
+  border: 1px solid #e2e8f0;
   border-radius: 12px;
-  background: #334155;
+  background: #ffffff;
   transition: all 0.3s ease;
   cursor: pointer;
   overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 .agent-card:hover {
-  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.2);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   transform: translateY(-2px);
-  border-color: #8b5cf6;
+  border-color: #3498db;
 }
 
 .agent-card.selected {
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.3);
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+  background: #f8fafc;
 }
 
 .card-header {
   padding: 16px;
-  border-bottom: 1px solid #475569;
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
   gap: 12px;
+  background: #ffffff;
 }
 
 .agent-avatar {
@@ -851,10 +1163,11 @@ watch(selectedAgent, (newAgent) => {
   height: 40px;
   border-radius: 50%;
   overflow: hidden;
-  background: #475569;
+  background: #f1f5f9;
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 1px solid #e2e8f0;
 }
 
 .agent-avatar img {
@@ -865,7 +1178,7 @@ watch(selectedAgent, (newAgent) => {
 
 .default-avatar {
   font-size: 20px;
-  color: #94a3b8;
+  color: #718096;
 }
 
 .agent-info {
@@ -875,24 +1188,25 @@ watch(selectedAgent, (newAgent) => {
 .agent-name {
   margin: 0 0 4px 0;
   font-size: 16px;
-  font-weight: 600;
-  color: #e2e8f0;
+  font-weight: 700;
+  color: #1a202c;
 }
 
 .agent-category {
   font-size: 12px;
-  color: #94a3b8;
+  color: #718096;
 }
 
 .card-content {
   padding: 16px;
+  background: #ffffff;
 }
 
 .agent-description {
   margin: 0 0 12px 0;
   font-size: 14px;
-  color: #cbd5e1;
-  line-height: 1.5;
+  color: #4a5568;
+  line-height: 1.6;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -912,23 +1226,24 @@ watch(selectedAgent, (newAgent) => {
 .stat-label {
   display: block;
   font-size: 11px;
-  color: #94a3b8;
+  color: #718096;
   margin-bottom: 2px;
+  font-weight: 500;
 }
 
 .stat-value {
   display: block;
   font-size: 14px;
-  font-weight: 600;
-  color: #e2e8f0;
+  font-weight: 700;
+  color: #2d3748;
 }
 
 .card-actions {
   padding: 12px 16px;
-  border-top: 1px solid #475569;
+  border-top: 1px solid #e2e8f0;
   display: flex;
   gap: 8px;
-  background: #2d3748;
+  background: #f8fafc;
 }
 
 /* 列表视图 */
@@ -958,25 +1273,28 @@ watch(selectedAgent, (newAgent) => {
 /* 智能体详情面板 */
 .agent-detail {
   width: 400px;
-  border-left: 1px solid #475569;
-  background: #334155;
+  border-left: 1px solid #e2e8f0;
+  background: #ffffff;
   display: flex;
   flex-direction: column;
+  box-shadow: -2px 0 8px rgba(0, 0, 0, 0.04);
 }
 
 .detail-header {
   padding: 20px;
-  border-bottom: 1px solid #475569;
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #2d3748;
+  background: #ffffff;
 }
 
 .detail-header h3 {
   margin: 0;
   font-size: 18px;
-  color: #e2e8f0;
+  color: #1a202c;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 .detail-actions {
@@ -987,6 +1305,28 @@ watch(selectedAgent, (newAgent) => {
 .detail-content {
   flex: 1;
   overflow: hidden;
+  color: #2d3748;
+  background: #ffffff;
+}
+
+/* 右侧详情 Tabs（基本信息 / 提示词 / 知识库 / 统计）浅色主题 */
+.agent-detail :deep(.el-tabs__header) {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.agent-detail :deep(.el-tabs__item) {
+  color: #718096;
+  font-weight: 500;
+}
+
+.agent-detail :deep(.el-tabs__item.is-active) {
+  color: #3498db;
+  font-weight: 600;
+}
+
+.agent-detail :deep(.el-tabs__active-bar) {
+  background: linear-gradient(90deg, #3498db, #3498db);
 }
 
 .avatar-upload {
@@ -1000,11 +1340,11 @@ watch(selectedAgent, (newAgent) => {
   height: 60px;
   border-radius: 50%;
   overflow: hidden;
-  background: #475569;
+  background: #f1f5f9;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #64748b;
+  border: 1px solid #e2e8f0;
 }
 
 .avatar-preview img {
@@ -1031,7 +1371,9 @@ watch(selectedAgent, (newAgent) => {
 .section-header h4 {
   margin: 0;
   font-size: 16px;
-  color: #e2e8f0;
+  color: #1a202c;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 .knowledge-list {
@@ -1042,12 +1384,18 @@ watch(selectedAgent, (newAgent) => {
 
 .knowledge-item {
   padding: 12px;
-  border: 1px solid #475569;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
-  background: #2d3748;
+  background: #ffffff;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.knowledge-item:hover {
+  border-color: #cbd5e0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
 .knowledge-info {
@@ -1058,14 +1406,14 @@ watch(selectedAgent, (newAgent) => {
   display: block;
   font-size: 14px;
   font-weight: 600;
-  color: #e2e8f0;
+  color: #2d3748;
   margin-bottom: 4px;
 }
 
 .knowledge-desc {
   display: block;
   font-size: 12px;
-  color: #cbd5e1;
+  color: #718096;
 }
 
 .stats-section {
@@ -1080,24 +1428,25 @@ watch(selectedAgent, (newAgent) => {
 
 .stat-card {
   padding: 16px;
-  border: 1px solid #475569;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
-  background: #2d3748;
+  background: #ffffff;
   display: flex;
   align-items: center;
   gap: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .stat-icon {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: #475569;
+  background: #e2f2fc;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 18px;
-  color: #8b5cf6;
+  color: #3498db;
 }
 
 .stat-content {
@@ -1106,154 +1455,230 @@ watch(selectedAgent, (newAgent) => {
 
 .stat-number {
   font-size: 20px;
-  font-weight: 600;
-  color: #e2e8f0;
+  font-weight: 700;
+  color: #2d3748;
   margin-bottom: 4px;
 }
 
 .stat-label {
   font-size: 12px;
-  color: #cbd5e1;
+  color: #718096;
+  font-weight: 500;
 }
 
-/* Element Plus 深色主题适配 */
+/* Element Plus 浅色主题适配 */
 :deep(.el-button) {
-  background: #475569;
-  border-color: #64748b;
-  color: #e2e8f0;
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #2d3748;
 }
 
 :deep(.el-button:hover) {
-  background: #8b5cf6;
-  border-color: #8b5cf6;
-  color: #ffffff;
+  background: #f8fafc;
+  border-color: #cbd5e0;
+  color: #1a202c;
 }
 
 :deep(.el-button--primary) {
-  background: #8b5cf6;
-  border-color: #8b5cf6;
+  background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+  border-color: #3498db;
   color: #ffffff;
 }
 
 :deep(.el-button--primary:hover) {
-  background: #7c3aed;
-  border-color: #7c3aed;
+  background: linear-gradient(135deg, #2980b9 0%, #1f6391 100%);
+  border-color: #2980b9;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
 }
 
 :deep(.el-input__wrapper) {
-  background: #475569;
-  border: 1px solid #64748b;
-  box-shadow: none;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
 }
 
 :deep(.el-input__wrapper:hover) {
-  border-color: #8b5cf6;
+  border-color: #cbd5e0;
 }
 
 :deep(.el-input__wrapper.is-focus) {
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.2);
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.1);
 }
 
 :deep(.el-input__inner) {
-  color: #e2e8f0;
+  color: #2d3748;
   background: transparent;
+  font-size: 14px;
 }
 
 :deep(.el-input__inner::placeholder) {
-  color: #94a3b8;
+  color: #718096;
+  opacity: 1;
+}
+
+:deep(.el-input__prefix) {
+  color: #718096;
+}
+
+:deep(.el-input__wrapper.is-focus .el-input__prefix) {
+  color: #3498db;
 }
 
 :deep(.el-select .el-input__wrapper) {
-  background: #475569;
-  border-color: #64748b;
+  background: #ffffff;
+  border-color: #e2e8f0;
 }
 
 :deep(.el-select-dropdown) {
-  background: #334155;
-  border: 1px solid #475569;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 :deep(.el-select-dropdown__item) {
-  color: #e2e8f0;
+  color: #2d3748;
 }
 
 :deep(.el-select-dropdown__item:hover) {
-  background: #475569;
+  background: #f8fafc;
+  color: #1a202c;
 }
 
 :deep(.el-select-dropdown__item.selected) {
-  background: #8b5cf6;
-  color: #ffffff;
+  background: #e2f2fc;
+  color: #3498db;
+  font-weight: 600;
 }
 
 :deep(.el-textarea__inner) {
-  background: #475569;
-  border-color: #64748b;
-  color: #e2e8f0;
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #2d3748;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 :deep(.el-textarea__inner:hover) {
-  border-color: #8b5cf6;
+  border-color: #cbd5e0;
 }
 
 :deep(.el-textarea__inner:focus) {
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.2);
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.1);
+}
+
+:deep(.el-textarea__inner::placeholder) {
+  color: #718096;
+  opacity: 1;
 }
 
 :deep(.el-form-item__label) {
-  color: #e2e8f0;
-  font-weight: 500;
+  color: #1a202c;
+  font-weight: 600;
 }
 
 :deep(.el-form-item__content) {
-  color: #e2e8f0;
+  color: #2d3748;
 }
 
 :deep(.el-table) {
-  background: #334155;
-  color: #e2e8f0;
+  background: #ffffff;
+  color: #2d3748;
+  border: 1px solid #e2e8f0;
 }
 
 :deep(.el-table th) {
-  background: #2d3748;
-  color: #e2e8f0;
-  border-bottom: 1px solid #475569;
+  background: #f8fafc;
+  color: #1a202c;
+  border-bottom: 1px solid #e2e8f0;
+  font-weight: 700;
 }
 
 :deep(.el-table td) {
-  border-bottom: 1px solid #475569;
+  border-bottom: 1px solid #e2e8f0;
+  color: #2d3748;
 }
 
 :deep(.el-table tr:hover > td) {
-  background: #475569;
+  background: #f8fafc;
+}
+
+/* 标签样式 */
+:deep(.el-tag) {
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+:deep(.el-tag--success) {
+  background-color: #d1fae5 !important;
+  border-color: #10b981 !important;
+  color: #065f46 !important;
+}
+
+:deep(.el-tag--warning) {
+  background-color: #fef3c7 !important;
+  border-color: #f59e0b !important;
+  color: #92400e !important;
+}
+
+:deep(.el-tag--danger) {
+  background-color: #fee2e2 !important;
+  border-color: #ef4444 !important;
+  color: #991b1b !important;
+}
+
+:deep(.el-tag--info) {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e0 !important;
+  color: #4a5568 !important;
+}
+
+/* 单选按钮组样式 */
+:deep(.el-radio-button__inner) {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #2d3748;
+}
+
+:deep(.el-radio-button__inner:hover) {
+  color: #3498db;
+}
+
+:deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
+  background: #3498db;
+  border-color: #3498db;
+  color: #ffffff;
+  box-shadow: 0 2px 4px rgba(52, 152, 219, 0.2);
 }
 
 :deep(.el-pagination) {
-  color: #e2e8f0;
+  color: #2d3748;
 }
 
 :deep(.el-pagination .el-pager li) {
-  background: #475569;
-  color: #e2e8f0;
-  border: 1px solid #64748b;
+  background: #ffffff;
+  color: #2d3748;
+  border: 1px solid #e2e8f0;
 }
 
 :deep(.el-pagination .el-pager li:hover) {
-  background: #8b5cf6;
-  color: #ffffff;
+  background: #f8fafc;
+  color: #3498db;
 }
 
 :deep(.el-pagination .el-pager li.active) {
-  background: #8b5cf6;
+  background: #3498db;
   color: #ffffff;
+  border-color: #3498db;
 }
 
 :deep(.el-pagination button) {
-  background: #475569;
-  color: #e2e8f0;
-  border: 1px solid #64748b;
+  background: #ffffff;
+  color: #2d3748;
+  border: 1px solid #e2e8f0;
 }
 
 :deep(.el-pagination button:hover) {

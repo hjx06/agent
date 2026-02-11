@@ -534,7 +534,7 @@ watch(messages, () => {
 <style scoped>
 .main-layout {
   min-height: 100vh;
-  background: #0f172a;
+  background: var(--chat-bg-color);
   padding: 40px;
   display: flex;
   justify-content: center;
@@ -545,21 +545,21 @@ watch(messages, () => {
   width: 100%;
   min-height: calc(100vh - 80px);
   height: calc(100vh - 80px);
-  background: rgba(30, 41, 59, 0.5);
+  background: linear-gradient(145deg, var(--chat-subtle-surface) 0%, var(--chat-bg-color) 40%, #ffffff 100%);
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--chat-shadow-medium);
   margin: 0 auto;
 }
 
 /* 左侧导航栏 */
 .sidebar {
   width: 280px;
-  background: #1e293b;
-  color: #e2e8f0;
+  background: var(--chat-sidebar-bg);
+  color: var(--chat-strong-text);
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #334155;
+  border-right: 1px solid var(--chat-border-color);
   transition: all 0.3s ease;
 }
 
@@ -586,20 +586,20 @@ watch(messages, () => {
 
 .sidebar-header {
   padding: 24px 20px;
-  border-bottom: 1px solid #334155;
-  background: #1e293b;
+  border-bottom: 1px solid var(--chat-border-color);
+  background: var(--chat-sidebar-bg);
 }
 
 .main-title {
   font-size: 20px;
   font-weight: 600;
   margin: 0 0 8px 0;
-  color: #e2e8f0;
+  color: var(--chat-strong-text);
 }
 
 .subtitle {
   font-size: 14px;
-  color: #94a3b8;
+  color: var(--chat-muted-text);
   margin: 0;
 }
 
@@ -614,20 +614,20 @@ watch(messages, () => {
   cursor: pointer;
   transition: all 0.3s ease;
   border-left: 3px solid transparent;
-  color: #94a3b8;
+  color: var(--chat-muted-text);
   margin: 2px 8px;
   border-radius: 8px;
 }
 
 .nav-item:hover {
-  background: rgba(99, 102, 241, 0.1);
-  color: #e2e8f0;
+  background: rgba(33, 134, 235, 0.06);
+  color: var(--chat-strong-text);
 }
 
 .nav-item.active {
-  background: rgba(99, 102, 241, 0.2);
-  color: #6366f1;
-  border-left-color: #6366f1;
+  background: rgba(33, 134, 235, 0.12);
+  color: var(--chat-primary-color);
+  border-left-color: var(--chat-primary-color);
 }
 
 .nav-icon {
@@ -653,8 +653,8 @@ watch(messages, () => {
 
 /* 子菜单样式 */
 .sub-menu {
-  background: rgba(15, 23, 42, 0.8);
-  border-left: 2px solid #6366f1;
+  background: rgba(33, 134, 235, 0.04);
+  border-left: 2px solid var(--chat-primary-color);
   margin-left: 20px;
   border-radius: 0 8px 8px 0;
 }
@@ -665,18 +665,18 @@ watch(messages, () => {
   padding: 10px 16px;
   cursor: pointer;
   transition: all 0.3s ease;
-  color: #94a3b8;
+  color: var(--chat-muted-text);
   font-size: 14px;
 }
 
 .sub-nav-item:hover {
-  background: rgba(99, 102, 241, 0.1);
-  color: #e2e8f0;
+  background: rgba(33, 134, 235, 0.06);
+  color: var(--chat-strong-text);
 }
 
 .sub-nav-item.active {
-  background: rgba(99, 102, 241, 0.2);
-  color: #6366f1;
+  background: rgba(33, 134, 235, 0.12);
+  color: var(--chat-primary-color);
 }
 
 .sub-nav-icon {
@@ -689,10 +689,10 @@ watch(messages, () => {
 .history-section {
   flex: 1;
   padding: 20px;
-  border-top: 1px solid #334155;
+  border-top: 1px solid var(--chat-border-color);
   display: flex;
   flex-direction: column;
-  background: #1e293b;
+  background: var(--chat-subtle-surface);
 }
 
 .history-header {
@@ -705,7 +705,7 @@ watch(messages, () => {
 .history-header h3 {
   margin: 0;
   font-size: 16px;
-  color: #e2e8f0;
+  color: var(--chat-strong-text);
 }
 
 .history-list {
@@ -726,22 +726,22 @@ watch(messages, () => {
 .conversation-item {
   padding: 12px;
   margin-bottom: 8px;
-  background: rgba(51, 65, 85, 0.3);
+  background: rgba(15, 23, 42, 0.02);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.3s ease;
-  border: 1px solid transparent;
+  border: 1px solid var(--chat-border-color);
 }
 
 .conversation-item:hover {
-  background: rgba(51, 65, 85, 0.5);
-  border-color: #475569;
+  background: rgba(15, 23, 42, 0.05);
+  border-color: var(--chat-soft-border-color);
 }
 
 .conversation-item.active {
-  background: rgba(99, 102, 241, 0.2);
-  border-color: #6366f1;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.2);
+  background: rgba(33, 134, 235, 0.12);
+  border-color: var(--chat-primary-color);
+  box-shadow: 0 2px 8px rgba(33, 134, 235, 0.12);
 }
 
 .conversation-title {
@@ -751,12 +751,12 @@ watch(messages, () => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #e2e8f0;
+  color: var(--chat-strong-text);
 }
 
 .conversation-time {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--chat-muted-text);
 }
 
 /* 中间内容区域 */

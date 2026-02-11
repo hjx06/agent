@@ -107,37 +107,65 @@ class DocumentService:
         
         return documents, total
     
-    def delete_document(self, doc_id: int, kb_id: int = None) -> bool:
+    async def delete_document(self, doc_id: int, kb_id: int = None) -> bool:
         """Delete document."""
         try:
             document = self.get_document(doc_id, kb_id)
             if not document:
                 return False
-            
-            # Delete file from storage
+
+            # Delete file from storage (await since storage service is async)
             try:
-                storage_service.delete_file(document.file_path)
+                await storage_service.delete_file(document.file_path)
                 logger.info(f"Deleted file: {document.file_path}")
             except Exception as e:
                 logger.warning(f"Failed to delete file {document.file_path}: {e}")
-            
-            # TODO: Remove from vector database
-            # This should be implemented when vector database service is ready
-            get_document_processor().delete_document_from_vector_store(kb_id,doc_id)
+
+            # Remove from vector database if processor provides method
+            try:
+                processor = get_document_processor()
+                if hasattr(processor, "delete_document_from_vector_store"):
+                    method = getattr(processor, "delete_document_from_vector_store")
+                    # Support both sync and async implementations
+                    import inspect
+                    if inspect.iscoroutinefunction(method):
+                        await method(kb_id, doc_id)
+                    else:
+                        method(kb_id, doc_id)
+                else:
+                    logger.info("Document processor has no vector-store delete method; skipping")
+            except Exception as e:
+                logger.warning(f"Failed to remove document from vector store: {e}")
+
             # Delete database record
             self.db.delete(document)
             self.db.commit()
-            
+
             logger.info(f"Deleted document: {document.filename} (ID: {doc_id})")
             return True
-            
+
         except Exception as e:
             self.db.rollback()
             logger.error(f"Failed to delete document {doc_id}: {e}")
             raise
     
-    async def process_document(self, doc_id: int, kb_id: int = None) -> Dict[str, Any]:
-        """Process document (extract text and create embeddings)."""
+    async def process_document(
+        self, 
+        doc_id: int, 
+        kb_id: int = None,
+        chunk_strategy: str = "recursive",
+        chunk_size: int = None,
+        chunk_overlap: int = None
+    ) -> Dict[str, Any]:
+        """Process document (extract text and create embeddings).
+        
+        Args:
+            doc_id: Document ID
+            kb_id: Knowledge base ID
+            chunk_strategy: Chunking strategy - 'recursive', 'character', or 'token'
+            chunk_size: Chunk size in characters
+            chunk_overlap: Chunk overlap in characters
+        """
         try:
             document = self.get_document(doc_id, kb_id)
             if not document:
@@ -148,33 +176,69 @@ class DocumentService:
                 return {
                     "document_id": doc_id,
                     "status": "already_processed",
-                    "message": "文档已处理"
+                    "message": "文档已处理",
+                    "chunks_created": document.chunk_count or 0
                 }
             
             # 更新文档状态为处理中
             document.processing_error = None
             self.db.commit()
             
-            # 调用文档处理器进行处理
-            result = get_document_processor().process_document(
-                document_id=doc_id,
-                file_path=document.file_path,
-                knowledge_base_id=document.knowledge_base_id
-            )
+            # 调用文档处理器进行处理，传递切片策略参数
+            processor = get_document_processor()
+            
+            # 使用传入的参数或文档处理器的默认值
+            effective_chunk_size = chunk_size or processor.chunk_size
+            effective_chunk_overlap = chunk_overlap or processor.chunk_overlap
+            
+            # 临时设置处理器的参数
+            original_chunk_size = processor.chunk_size
+            original_chunk_overlap = processor.chunk_overlap
+            processor.chunk_size = effective_chunk_size
+            processor.chunk_overlap = effective_chunk_overlap
+            
+            try:
+                result = processor.process_document(
+                    document_id=doc_id,
+                    file_path=document.file_path,
+                    knowledge_base_id=document.knowledge_base_id,
+                    strategy=chunk_strategy
+                )
+            finally:
+                # 恢复原始参数
+                processor.chunk_size = original_chunk_size
+                processor.chunk_overlap = original_chunk_overlap
             
             # 如果处理成功，更新文档状态
             if result["status"] == "success":
                 document.is_processed = True
                 document.chunk_count = result.get("chunks_count", 0)
+                document.processing_error = None
                 self.db.commit()
                 self.db.refresh(document)
-                logger.info(f"Processed document: {document.filename} (ID: {doc_id})")
-            
-            return result
+                logger.info(f"Processed document: {document.filename} (ID: {doc_id}) - Status: is_processed={document.is_processed}, chunk_count={document.chunk_count}")
+                return {
+                    "document_id": doc_id,
+                    "status": "success",
+                    "chunks_created": result.get("chunks_count", 0),
+                    "message": "文档处理成功"
+                }
+            else:
+                # 处理失败
+                error_msg = result.get("error", "Unknown error")
+                document.processing_error = error_msg
+                self.db.commit()
+                logger.error(f"Document processing failed: {error_msg}")
+                return {
+                    "document_id": doc_id,
+                    "status": "failed",
+                    "error": error_msg,
+                    "message": "文档处理失败"
+                }
             
         except Exception as e:
             self.db.rollback()
-            logger.error(f"Failed to process document {doc_id}: {e}")
+            logger.error(f"Failed to process document {doc_id}: {e}", exc_info=True)
             
             # Update document with error
             try:

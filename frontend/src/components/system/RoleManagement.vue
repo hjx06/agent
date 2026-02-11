@@ -698,7 +698,7 @@ onMounted(() => {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #1e293b;
+  background: var(--chat-bg-color);
   padding: 20px;
   overflow: hidden;
 }
@@ -709,9 +709,9 @@ onMounted(() => {
   align-items: flex-start;
   margin-bottom: 24px;
   padding: 20px;
-  background: #334155;
+  background: var(--chat-subtle-surface);
   border-radius: 8px;
-  border: 1px solid #475569;
+  border: 1px solid var(--chat-border-color);
 }
 
 .page-title {
@@ -721,20 +721,20 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #f1f5f9;
+  color: var(--chat-strong-text);
 }
 
 .page-description {
   font-size: 14px;
-  color: #94a3b8;
+  color: var(--chat-muted-text);
   margin: 0;
 }
 
 .content-card {
-  background: #334155;
+  background: var(--chat-subtle-surface);
   border-radius: 8px;
   padding: 24px;
-  border: 1px solid #475569;
+  border: 1px solid var(--chat-border-color);
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -785,7 +785,7 @@ onMounted(() => {
 }
 
 .text-muted {
-  color: #64748b;
+  color: var(--chat-muted-text);
   font-size: 12px;
 }
 
@@ -794,7 +794,7 @@ onMounted(() => {
   justify-content: center;
   margin-top: 24px;
   padding-top: 16px;
-  border-top: 1px solid #475569;
+  border-top: 1px solid var(--chat-border-color);
 }
 
 .permission-config {
@@ -821,10 +821,10 @@ onMounted(() => {
 .permission-tree {
   max-height: 400px;
   overflow-y: auto;
-  border: 1px solid #475569;
+  border: 1px solid var(--chat-border-color);
   border-radius: 6px;
   padding: 12px;
-  background: #1e293b;
+  background: var(--chat-subtle-surface);
 }
 
 .permission-node {
@@ -844,10 +844,11 @@ onMounted(() => {
 
 .permission-code {
   font-size: 12px;
-  color: #64748b;
-  background: #475569;
+  color: var(--chat-muted-text);
+  background: var(--chat-subtle-surface);
   padding: 2px 6px;
   border-radius: 3px;
+  border: 1px solid var(--chat-border-color);
 }
 
 .permission-desc {
@@ -892,114 +893,114 @@ onMounted(() => {
 
 /* 表格深色主题 */
 :deep(.el-table) {
-  background-color: #1e293b !important;
-  color: #f1f5f9 !important;
+  background-color: transparent !important;
+  color: var(--chat-strong-text) !important;
 }
 
 :deep(.el-table th.el-table__cell) {
-  background-color: #334155 !important;
-  color: #f1f5f9 !important;
-  border-bottom: 1px solid #475569 !important;
+  background-color: transparent !important;
+  color: var(--chat-strong-text) !important;
+  border-bottom: 1px solid var(--chat-border-color) !important;
 }
 
 :deep(.el-table td.el-table__cell) {
-  background-color: #1e293b !important;
-  color: #f1f5f9 !important;
-  border-bottom: 1px solid #475569 !important;
+  background-color: transparent !important;
+  color: var(--chat-strong-text) !important;
+  border-bottom: 1px solid var(--chat-border-color) !important;
 }
 
 :deep(.el-table--striped .el-table__body tr.el-table__row--striped td) {
-  background-color: #334155 !important;
+  background-color: rgba(33, 134, 235, 0.03) !important;
 }
 
 :deep(.el-table__body tr:hover > td) {
-  background-color: #475569 !important;
+  background-color: rgba(33, 134, 235, 0.04) !important;
 }
 
 :deep(.el-table__empty-block) {
-  background-color: #1e293b !important;
-  color: #94a3b8 !important;
+  background-color: transparent !important;
+  color: var(--chat-muted-text) !important;
 }
 
 /* 弹出框深色主题 */
 :deep(.el-dialog) {
-  background-color: #334155 !important;
-  border: 1px solid #475569 !important;
+  background-color: var(--chat-subtle-surface) !important;
+  border: 1px solid var(--chat-border-color) !important;
 }
 
 :deep(.el-dialog__header) {
-  background-color: #334155 !important;
-  border-bottom: 1px solid #475569 !important;
+  background-color: var(--chat-subtle-surface) !important;
+  border-bottom: 1px solid var(--chat-border-color) !important;
 }
 
 :deep(.el-dialog__title) {
-  color: #f1f5f9 !important;
+  color: var(--chat-strong-text) !important;
 }
 
 :deep(.el-dialog__body) {
-  background-color: #334155 !important;
-  color: #f1f5f9 !important;
+  background-color: var(--chat-subtle-surface) !important;
+  color: var(--chat-strong-text) !important;
 }
 
 :deep(.el-form-item__label) {
-  color: #f1f5f9 !important;
+  color: var(--chat-strong-text) !important;
 }
 
 :deep(.el-input__wrapper) {
-  background-color: #1e293b !important;
-  border: 1px solid #475569 !important;
+  background-color: var(--chat-subtle-surface) !important;
+  border: 1px solid var(--chat-border-color) !important;
 }
 
 :deep(.el-input__inner) {
-  background-color: #1e293b !important;
-  color: #f1f5f9 !important;
+  background-color: var(--chat-subtle-surface) !important;
+  color: var(--chat-strong-text) !important;
 }
 
 :deep(.el-select .el-input__wrapper) {
-  background-color: #1e293b !important;
+  background-color: var(--chat-subtle-surface) !important;
 }
 
 :deep(.el-textarea__inner) {
-  background-color: #1e293b !important;
-  color: #f1f5f9 !important;
-  border: 1px solid #475569 !important;
+  background-color: var(--chat-subtle-surface) !important;
+  color: var(--chat-strong-text) !important;
+  border: 1px solid var(--chat-border-color) !important;
 }
 
 /* 下拉选择框深色主题 */
 :deep(.el-select-dropdown) {
-  background-color: #334155 !important;
-  border: 1px solid #475569 !important;
+  background-color: var(--chat-subtle-surface) !important;
+  border: 1px solid var(--chat-border-color) !important;
 }
 
 :deep(.el-select-dropdown__item) {
-  background-color: #334155 !important;
-  color: #f1f5f9 !important;
+  background-color: var(--chat-subtle-surface) !important;
+  color: var(--chat-strong-text) !important;
 }
 
 :deep(.el-select-dropdown__item:hover) {
-  background-color: #475569 !important;
+  background-color: rgba(33, 134, 235, 0.04) !important;
 }
 
 :deep(.el-select-dropdown__item.selected) {
-  background-color: #1e40af !important;
-  color: #f1f5f9 !important;
+  background-color: var(--chat-primary-color) !important;
+  color: #ffffff !important;
 }
 
 /* 开关组件深色主题 */
 :deep(.el-switch) {
-  --el-switch-off-color: #475569 !important;
+  --el-switch-off-color: var(--chat-border-color) !important;
 }
 
 /* 按钮深色主题 */
 :deep(.el-button--default) {
-  background-color: #475569 !important;
-  border-color: #475569 !important;
-  color: #f1f5f9 !important;
+  background-color: var(--chat-subtle-surface) !important;
+  border-color: var(--chat-border-color) !important;
+  color: var(--chat-strong-text) !important;
 }
 
 :deep(.el-button--default:hover) {
-  background-color: #64748b !important;
-  border-color: #64748b !important;
+  background-color: rgba(33, 134, 235, 0.04) !important;
+  border-color: var(--chat-border-color) !important;
 }
 
 /* 响应式设计 */

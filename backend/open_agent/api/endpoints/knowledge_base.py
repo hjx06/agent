@@ -120,6 +120,19 @@ async def list_knowledge_bases(
             detail=f"Failed to list knowledge bases: {str(e)}"
         )
 
+@router.post("/{kb_id}/hit-test", response_model=List[dict])
+async def knowledge_base_hit_test(
+    kb_id: int,
+    query: str = Form(...),
+    k: int = Form(5),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(AuthService.get_current_user)
+):
+    """(6) Perform RAG hit test for a knowledge base."""
+    from ...services.knowledge_chat import KnowledgeChatService
+    chat_service = KnowledgeChatService(db)
+    results = await chat_service.similarity_hit_test(kb_id, query, k)
+    return results
 
 @router.get("/{kb_id}", response_model=KnowledgeBaseResponse)
 async def get_knowledge_base(
@@ -254,10 +267,22 @@ async def upload_document(
     kb_id: int,
     file: UploadFile = File(...),
     process_immediately: bool = Form(True),
+    chunk_strategy: str = Form("recursive"),
+    chunk_size: int = Form(None),
+    chunk_overlap: int = Form(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(AuthService.get_current_user)
 ):
-    """Upload document to knowledge base."""
+    """Upload document to knowledge base.
+    
+    Args:
+        kb_id: Knowledge base ID
+        file: Uploaded file
+        process_immediately: Whether to process the document immediately
+        chunk_strategy: Chunking strategy - 'recursive', 'character', or 'token'
+        chunk_size: Chunk size in characters (optional, uses KB default if not provided)
+        chunk_overlap: Chunk overlap in characters (optional, uses KB default if not provided)
+    """
     try:
         # Verify knowledge base exists and user has access
         kb_service = KnowledgeBaseService(db)
@@ -292,7 +317,14 @@ async def upload_document(
         # Process document immediately if requested
         if process_immediately:
             try:
-                await doc_service.process_document(document.id, kb_id)
+                # Pass chunk strategy parameters to processing
+                await doc_service.process_document(
+                    document.id, 
+                    kb_id,
+                    chunk_strategy=chunk_strategy,
+                    chunk_size=chunk_size or kb.chunk_size,
+                    chunk_overlap=chunk_overlap or kb.chunk_overlap
+                )
                 # Refresh document to get updated status
                 db.refresh(document)
             except Exception as e:
@@ -453,7 +485,7 @@ async def delete_document(
             )
         
         doc_service = DocumentService(db)
-        success = doc_service.delete_document(doc_id, kb_id)
+        success = await doc_service.delete_document(doc_id, kb_id)
         if not success:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -474,10 +506,21 @@ async def delete_document(
 async def process_document(
     kb_id: int,
     doc_id: int,
+    chunk_strategy: str = Form("recursive"),
+    chunk_size: int = Form(None),
+    chunk_overlap: int = Form(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(AuthService.get_current_user)
 ):
-    """Process document for vector search."""
+    """Process document for vector search.
+    
+    Args:
+        kb_id: Knowledge base ID
+        doc_id: Document ID
+        chunk_strategy: Chunking strategy - 'recursive', 'character', or 'token'
+        chunk_size: Chunk size in characters (optional)
+        chunk_overlap: Chunk overlap in characters (optional)
+    """
     try:
         # Verify knowledge base exists and user has access
         kb_service = KnowledgeBaseService(db)
@@ -497,8 +540,14 @@ async def process_document(
                 detail="Document not found"
             )
         
-        # Process the document
-        result = await doc_service.process_document(doc_id, kb_id)
+        # Process the document with chunk strategy parameters
+        result = await doc_service.process_document(
+            doc_id, 
+            kb_id,
+            chunk_strategy=chunk_strategy,
+            chunk_size=chunk_size or kb.chunk_size,
+            chunk_overlap=chunk_overlap or kb.chunk_overlap
+        )
         
         return DocumentProcessingStatus(
             document_id=doc_id,
@@ -543,22 +592,27 @@ async def get_document_processing_status(
                 detail="Document not found"
             )
         
-        # Determine status
+        # Determine status based on document state
         if document.processing_error:
             status_str = "failed"
             progress = 0.0
+            error_message = document.processing_error
         elif document.is_processed:
             status_str = "completed"
             progress = 100.0
+            error_message = None
         else:
             status_str = "pending"
             progress = 0.0
+            error_message = None
+        
+        logger.info(f"Document {doc_id} status query: is_processed={document.is_processed}, status={status_str}, chunks={document.chunk_count}")
         
         return DocumentProcessingStatus(
             document_id=document.id,
             status=status_str,
             progress=progress,
-            error_message=document.processing_error,
+            error_message=error_message,
             chunks_created=document.chunk_count or 0
         )
     except HTTPException:
@@ -606,6 +660,28 @@ async def search_knowledge_base(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to search knowledge base: {str(e)}"
+        )
+
+
+@router.post("/{kb_id}/search")
+async def search_knowledge_base_post(
+    kb_id: int,
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(AuthService.get_current_user)
+):
+    """Accept POST requests for search (compat for frontend using POST)."""
+    try:
+        query = payload.get("query") if isinstance(payload, dict) else None
+        limit = payload.get("limit", 5) if isinstance(payload, dict) else 5
+        # Delegate to the GET handler for shared logic
+        return await search_knowledge_base(kb_id, query, limit, db, current_user)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to search knowledge base (POST): {str(e)}"
         )
 
 
@@ -664,3 +740,4 @@ async def get_document_chunks(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to get document chunks: {str(e)}"
         )
+

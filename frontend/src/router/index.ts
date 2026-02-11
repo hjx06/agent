@@ -37,10 +37,13 @@ const routes: Array<RouteRecordRaw> = [
       },
       {
         path: 'workflow',
-        name: 'Workflow',
-        redirect: '/workflow/list',
         meta: { requiresAuth: true },
         children: [
+          {
+            path: '',
+            name: 'Workflow',
+            redirect: 'list'
+          },
           {
             path: 'list',
             name: 'WorkflowList',
@@ -52,6 +55,12 @@ const routes: Array<RouteRecordRaw> = [
             name: 'WorkflowEditor',
             component: () => import('../components/WorkflowEditor.vue'),
             meta: { requiresAuth: true }
+          },
+          {
+            path: 'enhanced/:id?',
+            name: 'WorkflowEditorEnhanced',
+            component: () => import('../components/WorkflowEditorEnhanced.vue'),
+            meta: { requiresAuth: true, title: '工作流编辑器' }
           }
         ]
       },
@@ -60,6 +69,24 @@ const routes: Array<RouteRecordRaw> = [
         name: 'Agent',
         component: () => import('../components/AgentManagement.vue'),
         meta: { requiresAuth: true }
+      },
+      {
+        path: 'agent-enhanced',
+        name: 'AgentEnhanced',
+        component: () => import('../components/AgentManagementEnhanced.vue'),
+        meta: { requiresAuth: true, title: '智能体编排平台' }
+      },
+      {
+        path: 'mcp-market',
+        name: 'MCPMarket',
+        component: () => import('../components/MCPToolMarket.vue'),
+        meta: { requiresAuth: true, title: 'MCP工具市场' }
+      },
+      {
+        path: 'plugin-builder',
+        name: 'PluginBuilder',
+        component: () => import('../components/PluginBuilder.vue'),
+        meta: { requiresAuth: true, title: '插件构建' }
       },
       {
         path: 'smart-query',
@@ -77,6 +104,30 @@ const routes: Array<RouteRecordRaw> = [
         path: 'profile',
         name: 'Profile',
         component: () => import('../views/Profile.vue'),
+        meta: { requiresAuth: true }
+      },
+      {
+        path: 'plugins',
+        name: 'Plugins',
+        component: () => import('../components/PluginManagement.vue'),
+        meta: { requiresAuth: true }
+      },
+      {
+        path: 'prompts',
+        name: 'Prompts',
+        component: () => import('../components/PromptManagement.vue'),
+        meta: { requiresAuth: true }
+      },
+      {
+        path: 'templates',
+        name: 'Templates',
+        component: () => import('../components/TemplateCenter.vue'),
+        meta: { requiresAuth: true }
+      },
+      {
+        path: 'evaluation',
+        name: 'Evaluation',
+        component: () => import('../components/EvaluationView.vue'),
         meta: { requiresAuth: true }
       },
       {

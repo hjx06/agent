@@ -42,7 +42,13 @@
                   @click="selectTemplate(template)"
                 >
                   <div class="template-preview">
-                    <div class="preview-placeholder">
+                    <img 
+                      v-if="template.image" 
+                      :src="template.image" 
+                      :alt="template.name"
+                      class="template-image"
+                    />
+                    <div v-else class="preview-placeholder">
                       <el-icon><Picture /></el-icon>
                     </div>
                   </div>
@@ -66,7 +72,13 @@
                   @click="selectTemplate(template)"
                 >
                   <div class="template-preview">
-                    <div class="preview-placeholder">
+                    <img 
+                      v-if="template.image" 
+                      :src="template.image" 
+                      :alt="template.name"
+                      class="template-image"
+                    />
+                    <div v-else class="preview-placeholder">
                       <el-icon><Document /></el-icon>
                     </div>
                   </div>
@@ -90,7 +102,13 @@
                   @click="selectTemplate(template)"
                 >
                   <div class="template-preview">
-                    <div class="preview-placeholder">
+                    <img 
+                      v-if="template.image" 
+                      :src="template.image" 
+                      :alt="template.name"
+                      class="template-image"
+                    />
+                    <div v-else class="preview-placeholder">
                       <el-icon><Document /></el-icon>
                     </div>
                   </div>
@@ -114,7 +132,13 @@
                   @click="selectTemplate(template)"
                 >
                   <div class="template-preview">
-                    <div class="preview-placeholder">
+                    <img 
+                      v-if="template.image" 
+                      :src="template.image" 
+                      :alt="template.name"
+                      class="template-image"
+                    />
+                    <div v-else class="preview-placeholder">
                       <el-icon><VideoPlay /></el-icon>
                     </div>
                   </div>
@@ -350,19 +374,22 @@ const imageTemplates = ref([
     id: 'img-ad-1',
     name: '商品广告海报',
     description: '适用于电商产品宣传，支持多种商品类型',
-    tags: ['电商', '广告', '海报']
+    tags: ['电商', '广告', '海报'],
+    image: new URL('../assets/templates/template-1.png', import.meta.url).href
   },
   {
     id: 'img-social-1',
     name: '社交媒体配图',
     description: '为社交平台定制的图片模板',
-    tags: ['社交', '配图', '营销']
+    tags: ['社交', '配图', '营销'],
+    image: new URL('../assets/templates/template-2.png', import.meta.url).href
   },
   {
     id: 'img-brand-1',
     name: '品牌视觉设计',
     description: '企业品牌形象设计模板',
-    tags: ['品牌', '设计', '企业']
+    tags: ['品牌', '设计', '企业'],
+    image: new URL('../assets/templates/template-3.png', import.meta.url).href
   }
 ])
 
@@ -371,13 +398,15 @@ const pptTemplates = ref([
     id: 'ppt-business-1',
     name: '商务汇报PPT',
     description: '适用于商务汇报、项目展示',
-    tags: ['商务', '汇报', '专业']
+    tags: ['商务', '汇报', '专业'],
+    image: new URL('../assets/templates/ppt-template-1.png', import.meta.url).href
   },
   {
     id: 'ppt-education-1',
     name: '教育培训PPT',
     description: '教学课件、培训材料制作',
-    tags: ['教育', '培训', '课件']
+    tags: ['教育', '培训', '课件'],
+    image: new URL('../assets/templates/ppt-template-2.png', import.meta.url).href
   }
 ])
 
@@ -386,13 +415,15 @@ const wordTemplates = ref([
     id: 'word-report-1',
     name: '工作报告',
     description: '标准化工作报告模板',
-    tags: ['报告', '工作', '文档']
+    tags: ['报告', '工作', '文档'],
+    image: new URL('../assets/templates/word-template-1.png', import.meta.url).href
   },
   {
     id: 'word-proposal-1',
     name: '项目提案',
     description: '项目提案书模板',
-    tags: ['提案', '项目', '商务']
+    tags: ['提案', '项目', '商务'],
+    image: new URL('../assets/templates/word-template-2.png', import.meta.url).href
   }
 ])
 
@@ -401,13 +432,15 @@ const videoTemplates = ref([
     id: 'video-promo-1',
     name: '产品宣传视频',
     description: '产品介绍和宣传视频制作',
-    tags: ['宣传', '产品', '营销']
+    tags: ['宣传', '产品', '营销'],
+    image: new URL('../assets/templates/video-template-1.png', import.meta.url).href
   },
   {
     id: 'video-tutorial-1',
     name: '教程演示视频',
     description: '操作教程和演示视频',
-    tags: ['教程', '演示', '教育']
+    tags: ['教程', '演示', '教育'],
+    image: new URL('../assets/templates/video-template-2.png', import.meta.url).href
   }
 ])
 
@@ -562,9 +595,15 @@ onMounted(() => {
 <style scoped>
 .creative-studio {
   height: 100vh;
+  width: 100%;
   display: flex;
   flex-direction: column;
-  background: #f5f7fa;
+  /* 改成和自由对话模式一致的浅蓝明亮渐变 */
+  background:
+    radial-gradient(circle at 10% 0%, rgba(173, 216, 255, 0.45) 0, transparent 55%),
+    radial-gradient(circle at 90% 100%, rgba(144, 205, 244, 0.4) 0, transparent 55%),
+    linear-gradient(135deg, #edf5ff 0%, #f7fbff 45%, #e7f0ff 100%);
+  overflow: hidden;
 }
 
 .studio-header {
@@ -572,16 +611,18 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 20px 24px;
-  background: white;
-  border-bottom: 1px solid #e4e7ed;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  /* 顶部栏改成白色+浅分割线，和聊天页一致 */
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 .studio-header h2 {
   margin: 0;
-  color: #303133;
+  color: #1a202c;
   font-size: 24px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .header-actions {
@@ -595,31 +636,43 @@ onMounted(() => {
   gap: 20px;
   padding: 20px;
   overflow: hidden;
+  backdrop-filter: blur(14px);
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .template-panel {
-  width: 350px;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  width: 380px;
+  min-width: 320px;
+  flex-shrink: 0;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
 }
 
 .creation-panel {
   flex: 1;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  min-width: 400px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
+  color: #2d3748;
 }
 
 .result-panel {
-  width: 400px;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  width: 420px;
+  min-width: 350px;
+  flex-shrink: 0;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
 }
@@ -629,19 +682,42 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 20px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
 }
 
 .panel-header h3 {
   margin: 0;
-  color: #303133;
+  color: #1a202c;
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 
 .template-categories {
   flex: 1;
   overflow: hidden;
+}
+
+/* 让“图片生成 / PPT生成 / Word文档 / 视频生成”这些 Tab 文案更亮、更清晰 */
+.template-categories :deep(.el-tabs__header) {
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.template-categories :deep(.el-tabs__item) {
+  color: #718096;
+  font-weight: 500;
+}
+
+.template-categories :deep(.el-tabs__item.is-active) {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.template-categories :deep(.el-tabs__active-bar) {
+  background: linear-gradient(90deg, #3498db, #4f46e5);
 }
 
 .template-grid {
@@ -654,21 +730,24 @@ onMounted(() => {
 }
 
 .template-card {
-  border: 2px solid #e4e7ed;
+  border: 2px solid #e2e8f0;
   border-radius: 8px;
   padding: 12px;
   cursor: pointer;
   transition: all 0.3s ease;
+  background: #ffffff;
 }
 
 .template-card:hover {
-  border-color: #409eff;
-  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.15);
+  border-color: #3498db;
+  box-shadow: 0 8px 20px rgba(52, 152, 219, 0.2);
+  transform: translateY(-2px);
 }
 
 .template-card.active {
-  border-color: #409eff;
-  background: #f0f9ff;
+  border-color: #3498db;
+  background: linear-gradient(135deg, #e2f2fc 0%, #ffffff 100%);
+  box-shadow: 0 8px 24px rgba(52, 152, 219, 0.25);
 }
 
 .template-preview {
@@ -677,27 +756,36 @@ onMounted(() => {
   border-radius: 6px;
   overflow: hidden;
   margin-bottom: 12px;
-  background: #f5f7fa;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
+}
+
+.template-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .preview-placeholder {
-  color: #909399;
+  color: #cbd5e0;
   font-size: 32px;
 }
 
 .template-info h4 {
   margin: 0 0 8px 0;
-  color: #303133;
+  color: #1a202c;
   font-size: 14px;
   font-weight: 600;
 }
 
 .template-info p {
   margin: 0 0 8px 0;
-  color: #606266;
+  color: #718096;
   font-size: 12px;
   line-height: 1.4;
 }
@@ -714,13 +802,81 @@ onMounted(() => {
   overflow-y: auto;
 }
 
+/* 空状态文字颜色 */
+.creation-panel :deep(.el-empty__description),
+.result-panel :deep(.el-empty__description) {
+  color: #718096 !important;
+}
+
+/* 表单控件改成浅色主题 */
+.creation-panel :deep(.el-input__inner),
+.creation-panel :deep(.el-textarea__inner),
+.creation-panel :deep(.el-select__wrapper),
+.creation-panel :deep(.el-upload-dragger) {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #2d3748 !important;
+}
+
+.creation-panel :deep(.el-input__inner::placeholder),
+.creation-panel :deep(.el-textarea__inner::placeholder) {
+  color: #718096 !important;
+}
+
+.creation-panel :deep(.el-form-item__label),
+.creation-panel :deep(.el-radio__label),
+.creation-panel :deep(.el-checkbox__label) {
+  color: #1a202c !important;
+  font-weight: 500;
+}
+
+.creation-panel :deep(.el-upload-dragger) {
+  border-color: #e2e8f0 !important;
+  background: #f8fafc !important;
+  color: #718096 !important;
+}
+
 .config-section {
   margin-bottom: 24px;
 }
 
 .config-section h4 {
   margin: 0 0 12px 0;
-  color: #303133;
+  color: #1a202c;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* 高级配置里的折叠面板，去掉大块白色背景，统一成深蓝 */
+.creation-panel :deep(.el-collapse) {
+  background-color: transparent;
+  border: none;
+}
+
+.creation-panel :deep(.el-collapse-item__header) {
+  background-color: #f8fafc;
+  color: #1a202c;
+  border-bottom-color: #e2e8f0;
+}
+
+.creation-panel :deep(.el-collapse-item__wrap) {
+  background-color: #ffffff;
+  border-bottom-color: #e2e8f0;
+}
+
+.creation-panel :deep(.el-collapse-item__content) {
+  background-color: #ffffff;
+  color: #2d3748;
+}
+
+.config-section {
+  margin-bottom: 24px;
+}
+
+.config-section h4 {
+  margin: 0 0 12px 0;
+  color: var(--chat-strong-text);
   font-size: 16px;
   font-weight: 600;
 }
@@ -743,12 +899,13 @@ onMounted(() => {
 
 .progress-info h4 {
   margin: 0 0 8px 0;
-  color: #303133;
+  color: #1a202c;
+  font-weight: 600;
 }
 
 .progress-info p {
   margin: 0;
-  color: #606266;
+  color: #718096;
   font-size: 14px;
 }
 
@@ -761,20 +918,23 @@ onMounted(() => {
 }
 
 .result-item {
-  border: 1px solid #e4e7ed;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
   overflow: hidden;
   transition: all 0.3s ease;
+  background: #ffffff;
 }
 
 .result-item:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
 }
 
 .result-preview {
   width: 100%;
   height: 150px;
-  background: #f5f7fa;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -782,18 +942,19 @@ onMounted(() => {
 
 .result-info {
   padding: 12px;
+  background: #ffffff;
 }
 
 .result-info h5 {
   margin: 0 0 4px 0;
-  color: #303133;
+  color: #1a202c;
   font-size: 14px;
   font-weight: 600;
 }
 
 .result-info p {
   margin: 0 0 8px 0;
-  color: #606266;
+  color: #718096;
   font-size: 12px;
 }
 
@@ -824,10 +985,13 @@ onMounted(() => {
   border-radius: 8px;
   cursor: pointer;
   transition: background-color 0.3s ease;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 8px;
 }
 
 .history-item:hover {
-  background: #f5f7fa;
+  background: #f1f5f9;
 }
 
 .history-preview {
@@ -835,7 +999,8 @@ onMounted(() => {
   height: 60px;
   border-radius: 6px;
   overflow: hidden;
-  background: #f5f7fa;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -849,7 +1014,7 @@ onMounted(() => {
 
 .history-info h5 {
   margin: 0 0 4px 0;
-  color: #303133;
+  color: #1a202c;
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
@@ -859,12 +1024,12 @@ onMounted(() => {
 
 .history-info p {
   margin: 0 0 4px 0;
-  color: #606266;
+  color: #718096;
   font-size: 12px;
 }
 
 .history-time {
-  color: #909399;
+  color: #a0aec0;
   font-size: 11px;
 }
 

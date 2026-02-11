@@ -31,7 +31,12 @@ class UserContextMiddleware(BaseHTTPMiddleware):
             "/auth/register",
             "/auth/login-oauth",
             "/health",
-            "/test"
+            "/test",
+            "/api/static",
+            "/static",
+            "/api/mcp/tools",
+            "/api/mcp-market/servers",
+            "/api/public/workflows"
         ]
     
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
@@ -137,8 +142,12 @@ class UserContextMiddleware(BaseHTTPMiddleware):
                         headers={"WWW-Authenticate": "Bearer"}
                     )
                 
-                # Set user in context using token mechanism
-                user_token = UserContext.set_current_user_with_token(user)
+                # Create a lightweight user object (detached from ORM session)
+                from types import SimpleNamespace
+                lightweight_user = SimpleNamespace(id=user.id, username=user.username, is_active=user.is_active)
+
+                # Set user in context using token mechanism with the lightweight object
+                user_token = UserContext.set_current_user_with_token(lightweight_user)
                 import logging
                 logging.info(f"User {user.username} (ID: {user.id}) authenticated and set in context")
                 
@@ -146,6 +155,11 @@ class UserContextMiddleware(BaseHTTPMiddleware):
                 current_user_id = UserContext.get_current_user_id()
                 logging.info(f"Verified current user ID in context: {current_user_id}")
             finally:
+                # Ensure any partial/failed transaction is rolled back before closing
+                try:
+                    db.rollback()
+                except Exception:
+                    pass
                 db.close()
             
         except Exception as e:

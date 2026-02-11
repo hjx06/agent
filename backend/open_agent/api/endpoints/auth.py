@@ -123,3 +123,4 @@ async def get_current_user_info(
 ):
     """Get current user information."""
     return UserResponse.from_orm(current_user)
+

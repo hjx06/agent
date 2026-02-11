@@ -25,6 +25,22 @@ class NodeType(enum.Enum):
     CODE = "code"            # 代码执行节点
     HTTP = "http"            # HTTP请求节点
     TOOL = "tool"            # 工具节点
+    INTENT = "intent"        # 意图分类节点
+    QUESTION = "question"    # 提问器节点
+    KNOWLEDGE = "knowledge" # 知识检索节点
+    PLUGIN = "plugin"        # 插件调用节点
+    MCP = "mcp"              # MCP服务节点
+    AGGREGATOR = "aggregator" # 变量聚合节点
+    ANSWER = "answer"        # 答复器节点
+    VARIABLE = "variable"     # 变量处理节点
+    TEXT = "text"             # 文本处理节点
+    SEARCH = "search"         # 搜索节点
+    IMAGE = "image"           # 图像处理节点
+    WAIT = "wait"             # 等待输入节点
+    AGENT = "agent"           # 智能体引用节点
+    ITERATOR = "iterator"     # 迭代器节点
+    SUBWORKFLOW = "subworkflow" # 子工作流节点
+    HUMAN = "human"           # 人工审核节点
 
 
 class ExecutionStatus(enum.Enum):
@@ -51,6 +67,10 @@ class Workflow(BaseModel):
     
     # 版本信息
     version = Column(String(20), default="1.0.0", nullable=False, comment="版本号")
+
+    # API 调用配置
+    api_key = Column(String(128), nullable=True, comment="工作流API Key")
+    api_enabled = Column(Boolean, default=False, nullable=False, comment="是否启用外部API调用")
     
     # 关联用户
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, comment="所有者ID")
@@ -70,7 +90,8 @@ class Workflow(BaseModel):
             'status': self.status.value,
             'is_active': self.is_active,
             'version': self.version,
-            'owner_id': self.owner_id
+            'owner_id': self.owner_id,
+            'api_enabled': self.api_enabled
         })
         
         if include_definition:
@@ -133,7 +154,12 @@ class NodeExecution(BaseModel):
     
     workflow_execution_id = Column(Integer, ForeignKey("workflow_executions.id"), nullable=False, comment="工作流执行ID")
     node_id = Column(String(50), nullable=False, comment="节点ID")
-    node_type = Column(Enum(NodeType), nullable=False, comment="节点类型")
+    # 使用 values_callable 让 SQLAlchemy 使用枚举的 value（小写）而不是 name（大写）
+    node_type = Column(
+        Enum(NodeType, values_callable=lambda x: [e.value for e in x]),
+        nullable=False,
+        comment="节点类型"
+    )
     node_name = Column(String(100), nullable=False, comment="节点名称")
     
     # 执行状态和结果

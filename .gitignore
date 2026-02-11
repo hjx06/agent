@@ -171,7 +171,9 @@ tmp/
 ehthumbs.db
 Thumbs.db
 
-# IDE
+# IDE / Editor / Agent
+.cursor/
+.agents/
 *.swp
 *.swo
 *~
@@ -189,7 +191,12 @@ chroma/
 *.bin
 *.safetensors
 
-# API keys and secrets
+# API keys and secrets (do not upload)
+.env
 .env.local
 .env.production
+.env.development
+.env.*.local
 secrets/
+*.key
+*.pem

@@ -12,8 +12,7 @@ from langchain_experimental.agents import create_pandas_dataframe_agent
 from langchain_community.chat_models import ChatZhipuAI
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage
-from langchain.prompts import PromptTemplate
-from langchain.chains import LLMChain
+from langchain_core.prompts import PromptTemplate
 from open_agent.core.context import UserContext
 from .smart_query import ExcelAnalysisService
 from .excel_metadata_service import ExcelMetadataService

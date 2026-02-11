@@ -38,6 +38,8 @@ request.interceptors.response.use(
     
     // Handle successful response
     if (data.success !== false) {
+      // 兼容性处理：添加 code 字段
+      (response as any).code = response.status
       return response
     }
     

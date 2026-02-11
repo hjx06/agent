@@ -4,11 +4,23 @@
 import sys
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
-# Add the backend directory to Python path
-backend_dir = Path(__file__).parent.parent
-sys.path.insert(0, str(backend_dir))
+# Add the backend directory to Python path (ensure parent of `open_agent` is on sys.path)
+# File location: .../chat-agent/backend/open_agent/scripts/init_system.py
+# We need to add the `backend` directory (two levels up) so `import open_agent` works.
+backend_dir = Path(__file__).resolve().parent.parent.parent
+if str(backend_dir) not in sys.path:
+    sys.path.insert(0, str(backend_dir))
 
+# Explicitly load .env from the backend directory
+env_path = backend_dir / ".env"
+if env_path.exists():
+    load_dotenv(env_path)
+    print(f"Loaded environment variables from {env_path}")
+else:
+    print(f"Warning: .env file not found at {env_path}")
+  
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from open_agent.core.config import settings

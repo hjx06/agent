@@ -15,7 +15,7 @@ class ConversationContextService:
     def __init__(self):
         self.context_cache = {}  # 内存缓存对话上下文
     
-    async def create_conversation(self, user_id: int, title: str = "智能问数对话") -> int:
+    def create_conversation(self, user_id: int, title: str = "智能问数对话") -> int:
         """
         创建新的对话
         
@@ -58,7 +58,7 @@ class ConversationContextService:
         finally:
             db.close()
     
-    async def get_conversation_context(self, conversation_id: int) -> Optional[Dict[str, Any]]:
+    def get_conversation_context(self, conversation_id: int) -> Optional[Dict[str, Any]]:
         """
         获取对话上下文
         
@@ -127,7 +127,7 @@ class ConversationContextService:
         finally:
             db.close()
     
-    async def update_conversation_context(
+    def update_conversation_context(
         self, 
         conversation_id: int, 
         file_list: List[Dict[str, Any]] = None,
@@ -148,7 +148,7 @@ class ConversationContextService:
         """
         try:
             # 获取或创建上下文
-            context = await self.get_conversation_context(conversation_id)
+            context = self.get_conversation_context(conversation_id)
             if not context:
                 return False
             
@@ -174,7 +174,7 @@ class ConversationContextService:
             print(f"更新对话上下文失败: {e}")
             return False
     
-    async def save_message(
+    def save_message(
         self, 
         conversation_id: int, 
         role: str, 
@@ -224,7 +224,7 @@ class ConversationContextService:
         finally:
             db.close()
     
-    async def reset_conversation_context(self, conversation_id: int) -> bool:
+    def reset_conversation_context(self, conversation_id: int) -> bool:
         """
         重置对话上下文
         
@@ -251,7 +251,7 @@ class ConversationContextService:
             print(f"重置对话上下文失败: {e}")
             return False
     
-    async def get_conversation_history(self, conversation_id: int) -> List[Dict[str, Any]]:
+    def get_conversation_history(self, conversation_id: int) -> List[Dict[str, Any]]:
         """
         获取对话历史消息
         

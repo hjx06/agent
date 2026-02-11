@@ -83,7 +83,7 @@
                     v-for="child in item.children" 
                     :key="child.key"
                     :class="['sub-nav-item', { active: route.path === child.route }]"
-                    @click="setActiveModule(child.key, child.route)"
+                    @click.stop="setActiveModule(child.key, child.route)"
                   >
                     <span class="sub-nav-label">{{ child.label }}</span>
                   </div>
@@ -198,6 +198,7 @@ import {
   Delete,
   SwitchButton,
   DataAnalysis,
+  Cpu,
   EditPen,
   Shop,
   Setting,
@@ -447,7 +448,14 @@ const updateActiveModuleFromRoute = () => {
   } else if (path.includes('/system')) {
     activeModule.value = 'system'
   }
-}// 生命周期
+}
+
+// 监听路由对象整体变化，确保在子路由切换时也能更新激活的项目
+watch(() => route.path, () => {
+  updateActiveModuleFromRoute()
+})
+
+// 生命周期
 onMounted(async () => {
   updateActiveModuleFromRoute()
   
@@ -482,7 +490,8 @@ provide('isCollapsed', isCollapsed)
 <style scoped>
 .main-layout {
   min-height: 100vh;
-  background: #0f172a;
+  /* 整体背景：极浅灰蓝，轻盈通透 */
+  background: #f8fafc;
   display: flex;
   justify-content: center;
 }
@@ -491,7 +500,9 @@ provide('isCollapsed', isCollapsed)
   display: flex;
   width: 100%;
   height: 100vh;
-  background: rgba(30, 41, 59, 0.5);
+  /* 中心区域：纯白工作区，略带阴影 */
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
   overflow: hidden;
   margin: 0 auto;
 }
@@ -513,13 +524,15 @@ provide('isCollapsed', isCollapsed)
 /* 左侧边栏 */
 .sidebar {
   width: 280px;
-  background: #1e293b;
-  color: #e2e8f0;
+  /* 改成纯白色侧边栏，和自由对话模式一致 */
+  background: #ffffff;
+  color: #2d3748;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   transition: width 0.3s ease;
-  border-right: 1px solid rgba(148, 163, 184, 0.2);
+  border-right: 1px solid #e2e8f0;
+  box-shadow: 2px 0 12px rgba(0, 0, 0, 0.06);
 }
 
 .sidebar.collapsed {
@@ -540,10 +553,11 @@ provide('isCollapsed', isCollapsed)
 
 .nav-header {
   padding: 20px;
-  border-bottom: 1px solid #34495e;
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  background: #ffffff;
 }
 
 .logo-section {
@@ -562,7 +576,7 @@ provide('isCollapsed', isCollapsed)
 
 .nav-group-title {
   font-size: 12px;
-  color: #cbd5e1;
+  color: #718096;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -570,14 +584,14 @@ provide('isCollapsed', isCollapsed)
 }
 
 .collapse-btn {
-  color: #cbd5e1 !important;
+  color: #a0aec0 !important;
   padding: 4px !important;
   min-width: auto !important;
 }
 
 .collapse-btn:hover {
-  color: #3498db !important;
-  background: rgba(52, 73, 94, 0.5) !important;
+  color: #f39c12 !important;
+  background: rgba(243, 156, 18, 0.08) !important;
 }
 
 .header-content {
@@ -587,14 +601,15 @@ provide('isCollapsed', isCollapsed)
 .app-title {
   margin: 0 0 4px 0;
   font-size: 18px;
-  font-weight: 600;
-  color: #ecf0f1;
+  font-weight: 700;
+  color: #1a202c;
+  letter-spacing: 0.01em;
 }
 
 .app-subtitle {
   margin: 0;
   font-size: 11px;
-  color: #95a5a6;
+  color: #a0aec0;
   opacity: 0.8;
 }
 
@@ -608,7 +623,7 @@ provide('isCollapsed', isCollapsed)
 .username {
   font-size: 14px;
   font-weight: 500;
-  color: #ecf0f1;
+  color: #2d3748;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -621,7 +636,7 @@ provide('isCollapsed', isCollapsed)
 
 .username:hover {
   color: #3498db;
-  background-color: rgba(52, 152, 219, 0.1);
+  background-color: rgba(52, 152, 219, 0.08);
 }
 
 .logout-link {
@@ -629,14 +644,14 @@ provide('isCollapsed', isCollapsed)
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #bdc3c7;
+  color: #a0aec0;
   text-decoration: none;
   cursor: pointer;
   transition: color 0.2s;
 }
 
 .logout-link:hover {
-  color: #409eff;
+  color: #3498db;
 }
 
 .nav-menu {
@@ -652,17 +667,22 @@ provide('isCollapsed', isCollapsed)
 }
 
 .nav-menu::-webkit-scrollbar-track {
-  background: #334155;
+  background: transparent;
+  border-radius: 3px;
+}
+
+.nav-menu::-webkit-scrollbar-track {
+  background: #f1f5f9;
   border-radius: 3px;
 }
 
 .nav-menu::-webkit-scrollbar-thumb {
-  background: #64748b;
+  background: #cbd5e0;
   border-radius: 3px;
 }
 
 .nav-menu::-webkit-scrollbar-thumb:hover {
-  background: #8b5cf6;
+  background: #a0aec0;
 }
 
 .nav-group {
@@ -683,7 +703,7 @@ provide('isCollapsed', isCollapsed)
   transition: all 0.3s ease;
   border-left: 3px solid transparent;
   justify-content: flex-start;
-  color: #cbd5e1;
+  color: #4a5568;
   margin: 2px 8px;
   border-radius: 8px;
 }
@@ -698,15 +718,15 @@ provide('isCollapsed', isCollapsed)
 }
 
 .nav-item:hover {
-  background: rgba(99, 102, 241, 0.1);
-  color: #e2e8f0;
+  background: #edf2f7;
+  color: #2b6cb0;
   border-left-color: transparent;
 }
 
 .nav-item.active {
-  background: rgba(99, 102, 241, 0.2);
-  color: #6366f1;
-  border-left-color: #6366f1;
+  background: #e2f2fc;
+  color: #2563eb;
+  border-left-color: #3498db;
 }
 
 .nav-icon {
@@ -728,7 +748,7 @@ provide('isCollapsed', isCollapsed)
 .expand-icon {
   font-size: 14px;
   transition: transform 0.3s ease;
-  color: #94a3b8;
+  color: #a0aec0;
 }
 
 .expand-icon.expanded {
@@ -738,7 +758,7 @@ provide('isCollapsed', isCollapsed)
 /* 子菜单样式 */
 .sub-menu {
   margin-left: 50px;
-  border-left: 2px solid rgba(148, 163, 184, 0.2);
+  border-left: 2px solid #e2e8f0;
   padding-left: 0;
 }
 
@@ -748,20 +768,20 @@ provide('isCollapsed', isCollapsed)
   padding: 8px 16px;
   cursor: pointer;
   transition: all 0.3s ease;
-  color: #94a3b8;
+  color: #718096;
   margin: 1px 8px 1px 0;
   border-radius: 6px;
   position: relative;
 }
 
 .sub-nav-item:hover {
-  background: rgba(99, 102, 241, 0.1);
-  color: #e2e8f0;
+  background: #edf2f7;
+  color: #2b6cb0;
 }
 
 .sub-nav-item.active {
-  background: rgba(99, 102, 241, 0.2);
-  color: #6366f1;
+  background: #e2f2fc;
+  color: #2563eb;
 }
 
 .sub-nav-item.active::before {
@@ -771,7 +791,7 @@ provide('isCollapsed', isCollapsed)
   top: 0;
   bottom: 0;
   width: 2px;
-  background: #6366f1;
+  background: #3498db;
   border-radius: 1px;
 }
 
@@ -787,8 +807,8 @@ provide('isCollapsed', isCollapsed)
   left: 300px;
   width: 350px;
   max-height: 70vh;
-  background: #1e293b;
-  color: #e2e8f0;
+  background: #ffffff;
+  color: #2d3748;
   border-radius: 8px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
   z-index: 1000;
@@ -800,13 +820,13 @@ provide('isCollapsed', isCollapsed)
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #34495e;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .history-header h3 {
   margin: 0;
   font-size: 14px;
-  color: #ecf0f1;
+  color: #2d3748;
 }
 
 .header-actions {
@@ -817,7 +837,7 @@ provide('isCollapsed', isCollapsed)
 
 .history-search {
   padding: 12px 16px;
-  border-bottom: 1px solid #34495e;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .history-list {
@@ -838,11 +858,11 @@ provide('isCollapsed', isCollapsed)
 }
 
 .history-item:hover {
-  background: #34495e;
+  background: #edf2f7;
 }
 
 .history-item.active {
-  background: #3498db;
+  background: #e2f2fc;
 }
 
 .conversation-info {
@@ -852,7 +872,7 @@ provide('isCollapsed', isCollapsed)
 
 .conversation-title {
   font-size: 13px;
-  color: #ecf0f1;
+  color: #2d3748;
   margin-bottom: 4px;
   white-space: nowrap;
   overflow: hidden;
@@ -861,7 +881,7 @@ provide('isCollapsed', isCollapsed)
 
 .conversation-time {
   font-size: 11px;
-  color: #95a5a6;
+  color: #a0aec0;
 }
 
 .conversation-actions {
@@ -878,7 +898,7 @@ provide('isCollapsed', isCollapsed)
 .empty-state {
   padding: 40px 20px;
   text-align: center;
-  color: #95a5a6;
+  color: #a0aec0;
   font-size: 14px;
 }
 
@@ -891,12 +911,12 @@ provide('isCollapsed', isCollapsed)
   flex: 1;
   display: flex;
   overflow: hidden;
-  background: #0f172a;
+  background: #f8fafc;
 }
 
 .main-content {
   flex: 1;
-  background: #0f172a;
+  background: #f8fafc;
   overflow: auto;
   min-height: 100%;
 }

@@ -239,3 +239,4 @@ async def delete_user(
     
     user_service.delete_user(user_id)
     return {"message": "User deleted successfully"}
+

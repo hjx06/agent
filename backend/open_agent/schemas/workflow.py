@@ -23,6 +23,22 @@ class NodeType(str, Enum):
     CODE = "code"
     HTTP = "http"
     TOOL = "tool"
+    INTENT = "intent"
+    QUESTION = "question"
+    KNOWLEDGE = "knowledge"
+    MCP = "mcp"
+    PLUGIN = "plugin"
+    AGGREGATOR = "aggregator"
+    ANSWER = "answer"
+    VARIABLE = "variable"
+    TEXT = "text"
+    SEARCH = "search"
+    IMAGE = "image"
+    WAIT = "wait"
+    AGENT = "agent"
+    ITERATOR = "iterator"
+    SUBWORKFLOW = "subworkflow"
+    HUMAN = "human"
 
 
 class ExecutionStatus(str, Enum):
@@ -49,6 +65,7 @@ class ParameterType(str, Enum):
     BOOLEAN = "boolean"
     OBJECT = "object"
     ARRAY = "array"
+    ANY = "any"
 
 
 class NodeParameter(BaseModel):
@@ -83,6 +100,10 @@ class LLMNodeConfig(NodeConfig):
     max_tokens: Optional[int] = Field(default=None, gt=0)
     prompt: str = Field(..., min_length=1)
     enable_variable_substitution: bool = True  # 是否启用变量替换
+    # MCP支持
+    mcp_enabled: bool = False  # 是否启用MCP
+    mcp_servers: Optional[List[Dict[str, Any]]] = None  # MCP服务器配置列表
+    mcp_tools: Optional[List[str]] = None  # 启用的MCP工具列表
 
 
 class ConditionNodeConfig(NodeConfig):

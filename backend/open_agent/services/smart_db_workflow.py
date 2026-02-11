@@ -837,9 +837,9 @@ class SmartDatabaseWorkflowManager:
             # 步骤3: 根据表元数据选择相关表并生成SQL
             target_tables, target_schemas = await self._select_target_table(user_query, tables_info)
             sql_query = await self._generate_sql_query(user_query, target_tables, target_schemas)
-            
+            # 替换 SQL 占位符为实际 user_id
+            sql_query = sql_query.replace(":current_user_id", str(user_id))
             logger.info(f"SQL生成完成 - 目标表: {', '.join(target_tables)}")
-            
             # 步骤4: 执行SQL查询
             query_result = await self._execute_database_query(user_id, sql_query, database_config_id)
             logger.info("查询执行完成")

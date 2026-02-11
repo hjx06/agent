@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional, Type
 import json
 import requests
 from pydantic import BaseModel, Field, PrivateAttr
-from langchain.tools import BaseTool
+from langchain_core.tools import BaseTool
 
 from open_agent.core.config import get_settings
 from open_agent.utils.logger import get_logger

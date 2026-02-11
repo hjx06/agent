@@ -8,6 +8,8 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from fastapi.staticfiles import StaticFiles
+import os
 
 from .config import Settings
 from .logging import setup_logging
@@ -22,7 +24,7 @@ async def lifespan(app: FastAPI):
     """Application lifespan manager."""
     # Startup
     logging.info("Starting up openAgent application...")
-    await init_db()
+    init_db()
     logging.info("Database initialized")
     
     yield
@@ -76,6 +78,12 @@ def create_app(settings: Settings = None) -> FastAPI:
     async def root():
         return {"message": "Chat Agent API is running"}
     
+    # Static files
+    static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "static")
+    if not os.path.exists(static_dir):
+        os.makedirs(static_dir, exist_ok=True)
+    app.mount("/api/static", StaticFiles(directory=static_dir), name="static")
+
     # Test endpoint
     @app.get("/test")
     async def test_endpoint():
@@ -147,7 +155,20 @@ def setup_exception_handlers(app: FastAPI) -> None:
         except Exception as e:
             # Fallback: if even our conversion fails, use a simple error message
             errors = [{"type": "serialization_error", "msg": f"Error processing validation details: {str(e)}"}]
-        
+        # Try to capture request body for debugging (best-effort)
+        try:
+            raw_body = await request.body()
+            try:
+                # attempt to decode and parse JSON for nicer logs
+                body_text = raw_body.decode('utf-8') if isinstance(raw_body, (bytes, bytearray)) else str(raw_body)
+            except Exception:
+                body_text = str(raw_body)
+        except Exception:
+            body_text = "<unavailable>"
+
+        # Log validation details and request body to help debugging
+        logging.error("Request validation failed: %s; body: %s", errors, body_text)
+
         return JSONResponse(
             status_code=422,
             content={

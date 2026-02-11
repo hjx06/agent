@@ -36,6 +36,9 @@
               v-model="parameterValues[param.name]"
               :placeholder="param.default_value || `请输入${param.name}`"
               clearable
+              type="textarea"
+              :rows="4"
+              style="min-height: 64px; font-size: 16px;"
             />
             
             <!-- 数字类型 -->

@@ -70,10 +70,12 @@ export default defineConfig(({ mode }) => {
       }
     }
   },
+  // 全局样式已经在 main.ts 中直接引入，这里不再通过 additionalData 注入
+  // 避免引用不存在的 "@/styles/variables.scss" 导致 Sass 解析报错
   css: {
     preprocessorOptions: {
       scss: {
-        additionalData: `@import "@/styles/variables.scss";"`
+        additionalData: ''
       }
     }
   },

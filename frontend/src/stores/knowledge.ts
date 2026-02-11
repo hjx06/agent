@@ -8,7 +8,8 @@ import type {
   KnowledgeBaseUpdate, 
   Document,
   SearchRequest,
-  SearchResult
+  SearchResult,
+  ChunkStrategy
 } from '@/types'
 
 export const useKnowledgeStore = defineStore('knowledge', () => {
@@ -153,10 +154,10 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     }
   }
   
-  const loadDocuments = async (knowledgeBaseId: string) => {
+  const loadDocuments = async (knowledgeBaseId: number | string) => {
     try {
       isLoadingDocuments.value = true
-      const response = await knowledgeApi.getDocuments(knowledgeBaseId)
+      const response = await knowledgeApi.getDocuments(String(knowledgeBaseId))
       // 后端返回的是 DocumentListResponse 格式: {documents: [], total, page, page_size}
       const documentList = response.data?.documents || response.data || []
       documents.value = documentList
@@ -170,10 +171,18 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     }
   }
   
-  const uploadDocument = async (knowledgeBaseId: string, file: File) => {
+  const uploadDocument = async (
+    knowledgeBaseId: number | string, 
+    file: File,
+    options?: {
+      chunk_strategy?: ChunkStrategy
+      chunk_size?: number
+      chunk_overlap?: number
+    }
+  ) => {
     try {
       isUploading.value = true
-      const response = await knowledgeApi.uploadDocument(knowledgeBaseId, file)
+      const response = await knowledgeApi.uploadDocument(String(knowledgeBaseId), file, options)
       const newDocument = response.data
       
       documents.value.unshift(newDocument)
@@ -189,12 +198,12 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     }
   }
   
-  const deleteDocument = async (knowledgeBaseId: string, documentId: string) => {
+  const deleteDocument = async (knowledgeBaseId: number | string, documentId: number | string) => {
     try {
-      await knowledgeApi.deleteDocument(knowledgeBaseId, documentId)
+      await knowledgeApi.deleteDocument(String(knowledgeBaseId), String(documentId))
       
       // Remove from list
-      documents.value = documents.value.filter(doc => doc.id.toString() !== documentId)
+      documents.value = documents.value.filter(doc => doc.id.toString() !== String(documentId))
       
       ElMessage.success('文档删除成功')
       return true
@@ -229,7 +238,9 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     try {
       isSearching.value = true
       const response = await knowledgeApi.searchKnowledgeBase(data)
-      searchResults.value = response.data || []
+      // Backend may return either an array or an object with a `results` field.
+      // Normalize to an array so components can rely on `searchResults` being an array.
+      searchResults.value = (response.data && response.data.results) ? response.data.results : (Array.isArray(response.data) ? response.data : [])
       return searchResults.value
     } catch (error: any) {
       console.error('Search knowledge base failed:', error)
@@ -250,15 +261,15 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     searchResults.value = []
   }
   
-  const getDocumentChunks = async (documentId: string) => {
+  const getDocumentChunks = async (documentId: number | string) => {
     try {
       // 从当前文档列表中找到对应的知识库ID
-      const document = documents.value.find(doc => doc.id.toString() === documentId)
+      const document = documents.value.find(doc => doc.id.toString() === String(documentId))
       if (!document || !document.knowledge_base_id) {
         throw new Error('Document not found or missing knowledge base ID')
       }
       
-      const response = await knowledgeApi.getDocumentChunks(document.knowledge_base_id.toString(), documentId)
+      const response = await knowledgeApi.getDocumentChunks(document.knowledge_base_id.toString(), String(documentId))
       return response.data?.chunks || response.data || []
     } catch (error: any) {
       console.error('Get document chunks failed:', error)

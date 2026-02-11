@@ -9,7 +9,8 @@ import type {
   DocumentChunksResponse,
   SearchRequest,
   SearchResult,
-  PaginationParams 
+  PaginationParams,
+  ChunkStrategy
 } from '@/types'
 
 // Knowledge Base API
@@ -40,10 +41,29 @@ export const knowledgeApi = {
     return api.get<DocumentListResponse>(`/knowledge-bases/${knowledgeBaseId}/documents`, { params })
   },
   
-  uploadDocument(knowledgeBaseId: string, file: File) {
+  uploadDocument(
+    knowledgeBaseId: string, 
+    file: File, 
+    options?: { 
+      chunk_strategy?: ChunkStrategy
+      chunk_size?: number
+      chunk_overlap?: number
+    }
+  ) {
     const formData = new FormData()
     formData.append('file', file)
     formData.append('knowledge_base_id', knowledgeBaseId)
+    
+    // 添加切片策略参数
+    if (options?.chunk_strategy) {
+      formData.append('chunk_strategy', options.chunk_strategy)
+    }
+    if (options?.chunk_size !== undefined) {
+      formData.append('chunk_size', options.chunk_size.toString())
+    }
+    if (options?.chunk_overlap !== undefined) {
+      formData.append('chunk_overlap', options.chunk_overlap.toString())
+    }
     
     return api.upload<Document>(`/knowledge-bases/${knowledgeBaseId}/documents`, formData)
   },

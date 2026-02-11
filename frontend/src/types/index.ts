@@ -232,6 +232,33 @@ export interface KnowledgeBaseUpdate {
   is_active?: boolean
 }
 
+// Chunk Strategy Types
+export type ChunkStrategy = 'recursive' | 'character' | 'token'
+
+export interface ChunkStrategyOption {
+  value: ChunkStrategy
+  label: string
+  description: string
+}
+
+export const CHUNK_STRATEGIES: ChunkStrategyOption[] = [
+  {
+    value: 'recursive',
+    label: '递归切片（推荐）',
+    description: '智能递归切分，保持语义完整性，适合大多数文档'
+  },
+  {
+    value: 'character',
+    label: '字符切片',
+    description: '按字符数固定切分，简单快速，适合结构化文本'
+  },
+  {
+    value: 'token',
+    label: 'Token切片',
+    description: '按Token数切分，适合需要精确控制模型输入的场景'
+  }
+]
+
 // Document Types
 export type DocumentStatus = 'pending' | 'processing' | 'completed' | 'failed'
 
@@ -257,6 +284,9 @@ export interface Document {
 export interface DocumentUpload {
   file: File
   knowledge_base_id: number
+  chunk_strategy?: ChunkStrategy
+  chunk_size?: number
+  chunk_overlap?: number
 }
 
 export interface DocumentListResponse {

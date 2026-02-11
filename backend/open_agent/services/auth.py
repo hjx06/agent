@@ -14,6 +14,7 @@ from ..models.user import User
 
 
 security = HTTPBearer()
+security_optional = HTTPBearer(auto_error=False)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
@@ -118,6 +119,50 @@ class AuthService:
         if user is None:
             logging.error(f"User not found with username: {username}")
             raise credentials_exception
+        
+        # Set user in context for global access
+        UserContext.set_current_user(user)
+        logging.info(f"User {user.username} (ID: {user.id}) set in UserContext")
+        
+        return user
+    
+    @staticmethod
+    def get_current_user_optional(
+        credentials: HTTPAuthorizationCredentials = Depends(security_optional),
+        db: Session = Depends(get_db)
+    ) -> User:
+        """Get current user (optional - doesn't require authentication)."""
+        import logging
+        from ..core.context import UserContext
+        
+        if credentials is None:
+            logging.info("No credentials provided (optional auth)")
+            return None
+        
+        credentials_exception = HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+        
+        token = credentials.credentials
+        logging.info(f"Received token: {token[:50]}...")
+        payload = AuthService.verify_token(token)
+        if payload is None:
+            logging.error("Token verification failed")
+            return None
+        
+        logging.info(f"Token payload: {payload}")
+        username: str = payload.get("sub")
+        if username is None:
+            logging.error("No username in token payload")
+            return None
+        
+        logging.info(f"Looking for user with username: {username}")
+        user = db.query(User).filter(User.username == username).first()
+        if user is None:
+            logging.error(f"User not found with username: {username}")
+            return None
         
         # Set user in context for global access
         UserContext.set_current_user(user)

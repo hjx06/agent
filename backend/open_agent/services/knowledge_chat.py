@@ -9,8 +9,6 @@ from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables import RunnablePassthrough
 from langchain_core.output_parsers import StrOutputParser
-from langchain.chains import ConversationalRetrievalChain
-from langchain.memory import ConversationBufferMemory
 from langchain_community.vectorstores import Chroma
 from langchain_postgres import PGVector
 from .embedding_factory import EmbeddingFactory
@@ -150,6 +148,36 @@ class KnowledgeChatService:
         
         return history
     
+    async def similarity_hit_test(
+        self,
+        knowledge_base_id: int,
+        query: str,
+        k: int = 5,
+        score_threshold: float = 0.0
+    ) -> List[Dict[str, Any]]:
+        """Perform hit test and return chunks with scores for RAG optimization."""
+        try:
+            vector_store = self._get_vector_store(knowledge_base_id)
+            if not vector_store:
+                return []
+            
+            # Using similarity search with score
+            # Score interpretation depends on vector DB (Chroma: L2 distance, PGVector: many options)
+            results = await asyncio.to_thread(vector_store.similarity_search_with_score, query, k)
+            
+            hits = []
+            for doc, score in results:
+                hits.append({
+                    "content": doc.page_content,
+                    "score": float(score),
+                    "metadata": doc.metadata,
+                    "source": doc.metadata.get("filename", "unknown")
+                })
+            return hits
+        except Exception as e:
+            logger.error(f"RAG Hit Test failed: {str(e)}")
+            return []
+
     async def chat_with_knowledge_base(
         self,
         conversation_id: int,
@@ -186,8 +214,8 @@ class KnowledgeChatService:
             # Create RAG chain
             rag_chain, retriever = self._create_rag_chain(vector_store, conversation_history)
             
-            # Get relevant documents for context
-            relevant_docs = retriever.get_relevant_documents(message)
+            # Get relevant documents for context (use vector_store directly to avoid retriever API mismatch)
+            relevant_docs = await asyncio.to_thread(vector_store.similarity_search, message, 5)
             context_documents = []
             
             for doc in relevant_docs:
@@ -224,6 +252,23 @@ class KnowledgeChatService:
             
         except Exception as e:
             logger.error(f"Knowledge base chat failed: {str(e)}")
+            # Ensure DB session is clean before attempting any further DB writes
+            try:
+                self.db.rollback()
+            except Exception:
+                pass
+
+            # Attempt to save error message safely; swallow errors to avoid masking original exception
+            try:
+                error_msg = f"知识库对话出错: {str(e)}"
+                self.conversation_service.add_message(
+                    conversation_id=conversation_id,
+                    content=error_msg,
+                    role=MessageRole.ASSISTANT
+                )
+            except Exception:
+                logger.exception("Failed to persist error message after knowledge chat failure")
+
             raise ChatServiceError(f"Knowledge base chat failed: {str(e)}")
     
     async def _generate_streaming_response(
@@ -268,8 +313,8 @@ class KnowledgeChatService:
                 role=MessageRole.USER
             )
             
-            # Get relevant documents
-            relevant_docs = retriever.get_relevant_documents(message)
+            # Get relevant documents (use vector_store directly to avoid retriever API mismatch)
+            relevant_docs = await asyncio.to_thread(vector_store.similarity_search, message, 5)
             context = "\n\n".join([doc.page_content for doc in relevant_docs])
             
             # Create streaming LLM
@@ -333,13 +378,21 @@ class KnowledgeChatService:
             logger.error(f"Error in knowledge base streaming chat: {str(e)}")
             error_message = f"知识库对话出错: {str(e)}"
             yield error_message
-            
-            # Save error message
-            self.conversation_service.add_message(
-                conversation_id=conversation_id,
-                content=error_message,
-                role=MessageRole.ASSISTANT
-            )
+            # Ensure DB session is clean before attempting any further DB writes
+            try:
+                self.db.rollback()
+            except Exception:
+                pass
+
+            # Save error message (best-effort)
+            try:
+                self.conversation_service.add_message(
+                    conversation_id=conversation_id,
+                    content=error_message,
+                    role=MessageRole.ASSISTANT
+                )
+            except Exception:
+                logger.exception("Failed to persist streaming error message")
     
     async def search_knowledge_base(
         self,

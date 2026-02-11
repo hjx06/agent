@@ -35,10 +35,12 @@ openai>=1.0.0   # OpenAI
 
 # 文档处理（知识库功能）
 pypdf2>=3.0.0   # PDF文件处理
+pypdf>=3.0.0    # 替代pypdf2的PDF处理库
 python-docx>=0.8.11  # Word文档处理
+docx2txt>=0.8   # Word文档提取（用于Docx2txtLoader）
 markdown>=3.5.0  # Markdown文件处理
 chardet>=5.2.0   # 文件编码检测
-pdfplumber>=0.11.7  #pdf内容提取
+pdfplumber>=0.11.7  # pdf内容提取
 # 工作流编排和智能体
 celery>=5.3.0    # 异步任务队列
 redis>=5.0.0     # Redis缓存和消息队列

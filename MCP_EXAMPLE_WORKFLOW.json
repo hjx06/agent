@@ -1,0 +1,229 @@
+{
+  "workflow_name": "MCP 示例工作流 - 数据查询与分析",
+  "description": "演示如何在工作流中使用 MCP 工具进行数据库查询和网络搜索",
+  "definition": {
+    "nodes": [
+      {
+        "id": "start-1",
+        "type": "start",
+        "name": "开始",
+        "description": "工作流开始节点",
+        "position": {
+          "x": 50,
+          "y": 100
+        },
+        "config": {}
+      },
+      {
+        "id": "llm-1",
+        "type": "llm",
+        "name": "数据查询助手",
+        "description": "使用 MCP 进行数据库查询和网络搜索",
+        "position": {
+          "x": 300,
+          "y": 100
+        },
+        "config": {
+          "model": "deepseek-chat",
+          "temperature": 0.7,
+          "prompt": "请执行以下任务：\n1. 使用 PostgreSQL 查询用户表中的活跃用户数\n2. 使用网络搜索获取最新的用户行为趋势\n3. 将两部分信息整合并分析\n\n返回：\n- 活跃用户数\n- 最新趋势\n- 综合分析结果",
+          "max_tokens": 1500,
+          
+          "// MCP 配置开始": "",
+          "mcp_enabled": true,
+          "mcp_servers": ["postgresql", "tavily"],
+          "mcp_tools": ["postgres_query", "tavily_search"],
+          "mcp_timeout": 30,
+          "// MCP 配置结束": ""
+        },
+        "parameters": {
+          "inputs": [
+            {
+              "name": "query_params",
+              "type": "object",
+              "description": "查询参数",
+              "required": false,
+              "default_value": {}
+            }
+          ],
+          "outputs": [
+            {
+              "name": "response",
+              "type": "string",
+              "description": "LLM 响应结果"
+            },
+            {
+              "name": "tokens_used",
+              "type": "number",
+              "description": "使用的 Token 数"
+            }
+          ]
+        }
+      },
+      {
+        "id": "llm-2",
+        "type": "llm",
+        "name": "结果处理",
+        "description": "处理和格式化最终结果",
+        "position": {
+          "x": 600,
+          "y": 100
+        },
+        "config": {
+          "model": "deepseek-chat",
+          "temperature": 0.5,
+          "prompt": "基于前面的分析结果，生成一份专业的数据报告。包括：\n1. 执行摘要\n2. 关键指标\n3. 建议",
+          "max_tokens": 1000,
+          
+          "// MCP 配置开始": "",
+          "mcp_enabled": false,
+          "mcp_servers": [],
+          "mcp_tools": [],
+          "mcp_timeout": 30,
+          "// MCP 配置结束": ""
+        }
+      },
+      {
+        "id": "end-1",
+        "type": "end",
+        "name": "结束",
+        "description": "工作流结束节点",
+        "position": {
+          "x": 900,
+          "y": 100
+        },
+        "config": {}
+      }
+    ],
+    "connections": [
+      {
+        "id": "conn-1",
+        "from": "start-1",
+        "to": "llm-1"
+      },
+      {
+        "id": "conn-2",
+        "from": "llm-1",
+        "to": "llm-2"
+      },
+      {
+        "id": "conn-3",
+        "from": "llm-2",
+        "to": "end-1"
+      }
+    ]
+  },
+  
+  "使用说明": {
+    "导入方式": "复制此 JSON 到工作流编辑器的导入功能中",
+    "关键配置": {
+      "llm-1 节点": {
+        "mcp_enabled": "true - 启用 MCP",
+        "mcp_servers": "[\"postgresql\", \"tavily\"] - 使用两个服务器",
+        "mcp_tools": "[\"postgres_query\", \"tavily_search\"] - 使用两个工具",
+        "mcp_timeout": "30 - 30秒超时"
+      },
+      "llm-2 节点": {
+        "mcp_enabled": "false - 不使用 MCP（仅用于处理结果）"
+      }
+    }
+  },
+
+  "执行流程": {
+    "第一步": "开始节点 → 工作流初始化",
+    "第二步": "数据查询助手 → 使用 MCP 工具执行查询和搜索",
+    "第三步": "结果处理 → 格式化最终报告",
+    "第四步": "结束 → 返回最终结果"
+  },
+
+  "MCP 配置详解": {
+    "mcp_enabled": {
+      "类型": "boolean",
+      "说明": "是否启用 MCP 功能",
+      "值": "true / false"
+    },
+    "mcp_servers": {
+      "类型": "array",
+      "说明": "启用的 MCP 服务器列表",
+      "可选值": [
+        "postgresql - PostgreSQL 数据库",
+        "mysql - MySQL 数据库",
+        "sqlite - SQLite 数据库",
+        "tavily - Tavily 网络搜索",
+        "filesystem - 文件系统",
+        "weather - 天气查询"
+      ],
+      "示例": "[\"postgresql\", \"tavily\"]"
+    },
+    "mcp_tools": {
+      "类型": "array",
+      "说明": "启用的 MCP 工具列表",
+      "postgresql_tools": [
+        "postgres_query - 执行查询",
+        "postgres_exec - 执行命令"
+      ],
+      "mysql_tools": [
+        "mysql_query - 执行查询",
+        "mysql_exec - 执行命令"
+      ],
+      "tavily_tools": [
+        "tavily_search - 网络搜索"
+      ],
+      "filesystem_tools": [
+        "fs_read - 读取文件",
+        "fs_write - 写入文件",
+        "fs_list - 列表目录"
+      ],
+      "weather_tools": [
+        "weather_get - 获取天气"
+      ],
+      "示例": "[\"postgres_query\", \"tavily_search\"]"
+    },
+    "mcp_timeout": {
+      "类型": "number",
+      "说明": "工具执行超时时间（秒）",
+      "最小值": 5,
+      "最大值": 300,
+      "推荐值": 30,
+      "示例": 30
+    }
+  },
+
+  "最佳实践": [
+    "1. 在提示词中明确说明使用哪些工具和何时使用",
+    "2. 根据实际需求选择工具，避免选择不必要的工具",
+    "3. 为不同的工作设置合适的超时时间",
+    "4. 测试工作流确保 MCP 工具正常工作",
+    "5. 监控工作流执行日志了解工具使用情况"
+  ],
+
+  "常见场景": {
+    "场景1_数据分析": {
+      "名称": "数据查询与分析",
+      "使用工具": "postgresql_query + tavily_search",
+      "描述": "查询本地数据库并补充网络信息"
+    },
+    "场景2_文件处理": {
+      "名称": "文件读写操作",
+      "使用工具": "fs_read + fs_write + fs_list",
+      "描述": "读取文件、处理内容、保存结果"
+    },
+    "场景3_实时信息": {
+      "名称": "实时查询助手",
+      "使用工具": "tavily_search + weather_get",
+      "描述": "提供最新信息和天气数据"
+    },
+    "场景4_多数据源": {
+      "名称": "跨数据库查询",
+      "使用工具": "postgresql_query + mysql_query + sqlite_query",
+      "描述": "从多个数据库获取数据进行对比分析"
+    }
+  },
+
+  "示例提示词": {
+    "数据库查询": "请使用 postgres_query 执行 SQL 查询来获取用户活跃数据，然后分析结果。",
+    "网络搜索": "使用 tavily_search 搜索最新的行业报告，并总结关键信息。",
+    "混合查询": "首先使用数据库查询获取本地数据，然后使用网络搜索获取最新信息，最后整合两部分内容进行分析。",
+    "文件处理": "使用 fs_read 读取配置文件，基于配置执行操作，最后使用 fs_write 保存结果。"
+  }
+}

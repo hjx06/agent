@@ -72,7 +72,7 @@ async def smart_query(
         # 如果是新对话或没有指定对话ID，创建新对话
         if request.is_new_conversation or not conversation_id:
             try:
-                conversation_id = await conversation_context_service.create_conversation(
+                conversation_id = conversation_context_service.create_conversation(
                     user_id=current_user.id,
                     title=f"智能问数: {request.query[:20]}..."
                 )
@@ -84,7 +84,7 @@ async def smart_query(
         else:
             # 验证对话是否存在且属于当前用户
             try:
-                context = await conversation_context_service.get_conversation_context(conversation_id)
+                context = conversation_context_service.get_conversation_context(conversation_id)
                 if not context or context.get('user_id') != current_user.id:
                     raise HTTPException(
                         status_code=status.HTTP_404_NOT_FOUND,
@@ -205,7 +205,7 @@ async def get_conversation_context(
     """
     try:
         # 获取对话上下文
-        context = await conversation_context_service.get_conversation_context(conversation_id)
+        context = conversation_context_service.get_conversation_context(conversation_id)
         
         if not context:
             raise HTTPException(
@@ -221,7 +221,7 @@ async def get_conversation_context(
             )
         
         # 获取对话历史
-        history = await conversation_context_service.get_conversation_history(conversation_id)
+        history = conversation_context_service.get_conversation_history(conversation_id)
         context['message_history'] = history
         
         return ConversationContextResponse(
@@ -304,7 +304,7 @@ async def reset_conversation_context(
     """
     try:
         # 验证对话存在和用户权限
-        context = await conversation_context_service.get_conversation_context(conversation_id)
+        context = conversation_context_service.get_conversation_context(conversation_id)
         
         if not context:
             raise HTTPException(
@@ -319,7 +319,7 @@ async def reset_conversation_context(
             )
         
         # 重置对话上下文
-        success = await conversation_context_service.reset_conversation_context(conversation_id)
+        success = conversation_context_service.reset_conversation_context(conversation_id)
         
         if success:
             return {
@@ -340,3 +340,4 @@ async def reset_conversation_context(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"重置对话上下文失败: {str(e)}"
         )
+

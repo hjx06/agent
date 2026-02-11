@@ -15,6 +15,7 @@ from langchain_core.messages import HumanMessage
 # 在 SmartQueryService 类中添加方法
 
 from .table_metadata_service import TableMetadataService
+from ..core.config import settings
 
 class SmartQueryService:
     """
@@ -115,10 +116,10 @@ class ExcelAnalysisService(SmartQueryService):
         创建pandas代理
         """
         try:
-            # 使用智谱AI作为LLM
+            # 使用智谱AI作为LLM（从统一配置中读取密钥）
             llm = ChatZhipuAI(
                 model="glm-4",
-                api_key=os.getenv("ZHIPUAI_API_KEY"),
+                api_key=settings.llm.zhipu_api_key,
                 temperature=0.1
             )
             
@@ -249,7 +250,7 @@ class ExcelAnalysisService(SmartQueryService):
         try:
             llm = ChatZhipuAI(
                 model="glm-4",
-                api_key=os.getenv("ZHIPUAI_API_KEY"),
+                api_key=settings.llm.zhipu_api_key,
                 temperature=0.3
             )
             
@@ -589,7 +590,7 @@ class DatabaseQueryService(SmartQueryService):
         try:
             llm = ChatZhipuAI(
                 model="glm-4",
-                api_key=os.getenv("ZHIPUAI_API_KEY"),
+                api_key=settings.llm.zhipu_api_key,
                 temperature=0.3
             )
             

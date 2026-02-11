@@ -40,7 +40,7 @@ def create_database_engine():
     logging.info(f"PostgreSQL database engine created: {database_url}")
 
 
-async def init_db():
+def init_db():
     """Initialize database."""
     global engine
     
@@ -48,7 +48,12 @@ async def init_db():
         create_database_engine()
     
     # Import all models to ensure they are registered
-    from ..models import user, conversation, message, knowledge_base, permission, workflow
+    from ..models import (
+        user, conversation, message, knowledge_base, 
+        permission, workflow, agent_config, plugin, 
+        llm_config, database_config, table_metadata,
+        mcp_server
+    )
     
     # Create all tables
     Base.metadata.create_all(bind=engine)

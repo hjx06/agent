@@ -2,8 +2,8 @@
 
 import asyncio
 from typing import List, Dict, Any, Optional, AsyncGenerator
-from langchain.agents import AgentExecutor, create_tool_calling_agent
-from langchain.tools import BaseTool as LangChainBaseTool
+from langgraph.prebuilt import create_react_agent
+from langchain_core.tools import BaseTool as LangChainBaseTool
 from langchain_core.messages import HumanMessage, AIMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from pydantic import BaseModel, Field
@@ -100,7 +100,7 @@ class AgentService:
         self.settings = get_settings()
         self.tool_registry = ToolRegistry()
         self.config = AgentConfig()
-        self.agent_executor: Optional[AgentExecutor] = None
+        self.agent_executor = None  # Will hold LangGraph agent
         self.db_session = db_session
         self.config_service = AgentConfigService(db_session) if db_session else None
         self._initialize_tools()
@@ -148,8 +148,8 @@ class AgentService:
                 
         return enabled_tools
     
-    def _create_agent_executor(self) -> AgentExecutor:
-        """Create LangChain agent executor."""
+    def _create_agent_executor(self):
+        """Create LangGraph agent."""
         # Get LLM configuration
         from ...core.llm import create_llm
         llm = create_llm()
@@ -157,24 +157,11 @@ class AgentService:
         # Get enabled tools
         tools = self._get_enabled_tools()
         
-        # Create prompt template
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", self.config.system_message),
-            MessagesPlaceholder(variable_name="chat_history"),
-            ("human", "{input}"),
-            MessagesPlaceholder(variable_name="agent_scratchpad")
-        ])
-        
-        # Create agent
-        agent = create_tool_calling_agent(llm, tools, prompt)
-        
-        # Create agent executor
-        agent_executor = AgentExecutor(
-            agent=agent,
-            tools=tools,
-            max_iterations=self.config.max_iterations,
-            verbose=self.config.verbose,
-            return_intermediate_steps=True
+        # Create agent using LangGraph
+        agent_executor = create_react_agent(
+            llm, 
+            tools,
+            state_modifier=self.config.system_message
         )
         
         return agent_executor
@@ -197,26 +184,26 @@ class AgentService:
                     elif msg["role"] == "assistant":
                         langchain_history.append(AIMessage(content=msg["content"]))
             
-            # Execute agent
+            # Execute agent with LangGraph
             result = await self.agent_executor.ainvoke({
-                "input": message,
-                "chat_history": langchain_history
+                "messages": langchain_history + [HumanMessage(content=message)]
             })
             
-            # Extract response and intermediate steps
-            response = result["output"]
-            intermediate_steps = result.get("intermediate_steps", [])
+            # Extract response from messages
+            messages = result.get("messages", [])
+            response = messages[-1].content if messages else "No response generated"
             
-            # Format tool calls for response
+            # LangGraph doesn't provide intermediate_steps in the same way
+            # We'll extract tool calls from the message history
             tool_calls = []
-            for step in intermediate_steps:
-                if len(step) >= 2:
-                    action, observation = step[0], step[1]
-                    tool_calls.append({
-                        "tool": action.tool,
-                        "input": action.tool_input,
-                        "output": observation
-                    })
+            for msg in messages:
+                if hasattr(msg, 'tool_calls') and msg.tool_calls:
+                    for tool_call in msg.tool_calls:
+                        tool_calls.append({
+                            "tool": tool_call.get("name", "unknown"),
+                            "input": tool_call.get("args", {}),
+                            "output": "Tool executed"
+                        })
             
             logger.info(f"Agent response generated successfully with {len(tool_calls)} tool calls")
             
@@ -304,42 +291,33 @@ class AgentService:
                 
                 # Fallback: Execute agent and simulate streaming
                 result = await self.agent_executor.ainvoke({
-                    "input": message,
-                    "chat_history": langchain_history
+                    "messages": langchain_history + [HumanMessage(content=message)]
                 })
                 
-                # Extract response and intermediate steps
-                response = result["output"]
-                intermediate_steps = result.get("intermediate_steps", [])
+                # Extract response from messages
+                messages = result.get("messages", [])
+                response = messages[-1].content if messages else "No response generated"
                 
-                # Yield tool execution steps
+                # Extract tool calls from message history
                 tool_calls = []
-                for i, step in enumerate(intermediate_steps):
-                    if len(step) >= 2:
-                        action, observation = step[0], step[1]
-                        tool_calls.append({
-                            "tool": action.tool,
-                            "input": action.tool_input,
-                            "output": observation
-                        })
-                        
-                        # Yield tool execution status
-                        yield {
-                            "type": "tool",
-                            "content": f"🔧 使用工具 {action.tool}: {str(action.tool_input)[:100]}...",
-                            "tool_name": action.tool,
-                            "tool_input": action.tool_input,
-                            "done": False
-                        }
-                        await asyncio.sleep(0.3)
-                        
-                        yield {
-                            "type": "tool_result",
-                            "content": f"✅ 工具结果: {str(observation)[:200]}...",
-                            "tool_name": action.tool,
-                            "done": False
-                        }
-                        await asyncio.sleep(0.2)
+                for msg in messages:
+                    if hasattr(msg, 'tool_calls') and msg.tool_calls:
+                        for tool_call in msg.tool_calls:
+                            tool_calls.append({
+                                "tool": tool_call.get("name", "unknown"),
+                                "input": tool_call.get("args", {}),
+                                "output": "Tool executed"
+                            })
+                            
+                            # Yield tool execution status
+                            yield {
+                                "type": "tool",
+                                "content": f"🔧 使用工具 {tool_call.get('name', 'unknown')}",
+                                "tool_name": tool_call.get('name', 'unknown'),
+                                "tool_input": tool_call.get('args', {}),
+                                "done": False
+                            }
+                            await asyncio.sleep(0.3)
                 
                 # Yield thinking status
                 yield {

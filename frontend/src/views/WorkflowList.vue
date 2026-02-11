@@ -308,7 +308,11 @@ onMounted(() => {
 <style scoped>
 .workflow-list-container {
   padding: 24px;
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  /* 改成和自由对话模式一致的浅蓝明亮渐变 */
+  background:
+    radial-gradient(circle at 10% 0%, rgba(173, 216, 255, 0.45) 0, transparent 55%),
+    radial-gradient(circle at 90% 100%, rgba(144, 205, 244, 0.4) 0, transparent 55%),
+    linear-gradient(135deg, #edf5ff 0%, #f7fbff 45%, #e7f0ff 100%);
   height: 100vh;
   width: 100%;
   box-sizing: border-box;
@@ -326,10 +330,10 @@ onMounted(() => {
 
 .header h1 {
   margin: 0;
-  color: #f1f5f9;
+  color: #1a202c;
   font-size: 28px;
   font-weight: 700;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  letter-spacing: 0.02em;
 }
 
 .search-bar {
@@ -348,20 +352,19 @@ onMounted(() => {
 }
 
 .workflow-card {
-  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+  background: #ffffff;
   border-radius: 12px;
   padding: 24px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   cursor: pointer;
   transition: all 0.3s ease;
-  border: 1px solid rgba(100, 116, 139, 0.3);
-  backdrop-filter: blur(10px);
+  border: 1px solid #e2e8f0;
 }
 
 .workflow-card:hover {
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 24px rgba(52, 152, 219, 0.2);
   transform: translateY(-4px);
-  border-color: rgba(100, 116, 139, 0.5);
+  border-color: #3498db;
 }
 
 .card-header {
@@ -373,7 +376,7 @@ onMounted(() => {
 
 .card-header h3 {
   margin: 0;
-  color: #f1f5f9;
+  color: #1a202c;
   font-size: 18px;
   font-weight: 700;
   flex: 1;
@@ -385,7 +388,7 @@ onMounted(() => {
 }
 
 .description {
-  color: #cbd5e1;
+  color: #4a5568;
   font-size: 14px;
   line-height: 1.6;
   margin: 0 0 16px 0;
@@ -405,7 +408,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #94a3b8;
+  color: #718096;
   font-size: 13px;
   font-weight: 500;
 }
@@ -417,7 +420,7 @@ onMounted(() => {
 }
 
 .version {
-  color: #94a3b8;
+  color: #718096;
   font-size: 13px;
   font-weight: 500;
 }
@@ -435,8 +438,31 @@ onMounted(() => {
   grid-column: 1 / -1;
   text-align: center;
   padding: 60px 40px;
-  color: #cbd5e1;
+  color: #718096;
   font-size: 16px;
+}
+
+/* 搜索栏和下拉框改成浅色主题 */
+.search-bar :deep(.el-input__wrapper) {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+.search-bar :deep(.el-input__inner) {
+  color: #2d3748;
+}
+
+.search-bar :deep(.el-input__inner::placeholder) {
+  color: #718096;
+}
+
+.search-bar :deep(.el-select .el-input__wrapper) {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+.search-bar :deep(.el-select .el-input__inner) {
+  color: #2d3748;
 }
 
 

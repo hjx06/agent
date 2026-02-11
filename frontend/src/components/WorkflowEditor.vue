@@ -32,9 +32,9 @@
             停用
           </el-button>
         </template>
-        <el-button @click="loadWorkflow">
-          <el-icon><FolderOpened /></el-icon>
-          导入
+        <el-button v-if="currentWorkflow" @click="openApiKeyDialog">
+          <el-icon><Link /></el-icon>
+          API
         </el-button>
         <el-button @click="clearWorkflow">
           <el-icon><Delete /></el-icon>
@@ -93,13 +93,16 @@
             v-for="node in nodes"
             :key="node.id"
             class="workflow-node"
-            :class="{ 
-              selected: selectedNode?.id === node.id,
-              running: runningNodes.includes(node.id),
-              completed: completedNodes.includes(node.id),
-              error: errorNodes.includes(node.id),
-              dragging: isDragging.value && draggedNode.value?.id === node.id
-            }"
+            :class="[
+              `node-type-${node.type}`,
+              { 
+                selected: selectedNode?.id === node.id,
+                running: runningNodes.includes(node.id),
+                completed: completedNodes.includes(node.id),
+                error: errorNodes.includes(node.id),
+                dragging: isDragging.value && draggedNode.value?.id === node.id
+              }
+            ]"
             :ref="el => setNodeRef(el, node.id)"
             @dblclick.stop="selectNode(node)"
             @contextmenu.prevent="showNodeContextMenu($event, node)"
@@ -193,9 +196,10 @@
                       ref="promptInput"
                       v-model="selectedNode.config.prompt" 
                       type="textarea" 
-                      :rows="4"
+                      :rows="6"
                       placeholder="输入提示词模板，按 / 键选择变量..."
                       @keydown="handlePromptKeydown"
+                      style="width: 400px; max-width: 80%;"
                     />
                     <!-- 变量选择器 -->
                     <div v-if="showVariableSelector" class="variable-selector">
@@ -247,6 +251,60 @@
                       />
                       <div class="config-hint">限制模型输出的最大Token数量</div>
                     </el-form-item>
+
+                    <!-- MCP支持 -->
+                    <el-form-item label="启用MCP">
+                      <el-switch v-model="selectedNode.config.mcp_enabled" />
+                      <div class="config-hint">启用模型上下文协议(MCP)以增强模型能力</div>
+                    </el-form-item>
+
+                    <!-- MCP配置 -->
+                    <template v-if="selectedNode.config.mcp_enabled">
+                      <el-form-item label="MCP服务器">
+                        <el-select
+                          v-model="selectedNode.config.mcp_servers"
+                          multiple
+                          placeholder="选择MCP服务器"
+                        >
+                          <el-option-group 
+                            v-for="category in mcpCategories" 
+                            :key="category.name"
+                            :label="category.name"
+                          >
+                            <el-option 
+                              v-for="server in category.servers" 
+                              :key="server.id"
+                              :label="`${server.name} (${server.protocol})`"
+                              :value="server.id"
+                            />
+                          </el-option-group>
+                        </el-select>
+                      </el-form-item>
+
+                      <el-form-item label="启用的工具" v-if="selectedNode.config.mcp_servers && selectedNode.config.mcp_servers.length > 0">
+                        <el-select
+                          v-model="selectedNode.config.mcp_tools"
+                          multiple
+                          placeholder="选择要使用的MCP工具"
+                        >
+                          <el-option 
+                            v-for="tool in getAvailableMcpTools(selectedNode.config.mcp_servers)" 
+                            :key="tool.id"
+                            :label="tool.name"
+                            :value="tool.id"
+                          />
+                        </el-select>
+                      </el-form-item>
+
+                      <el-form-item label="工具超时(秒)" v-if="selectedNode.config.mcp_tools && selectedNode.config.mcp_tools.length > 0">
+                        <el-input-number 
+                          v-model="selectedNode.config.mcp_timeout" 
+                          :min="5" 
+                          :max="300"
+                          :step="5"
+                        />
+                      </el-form-item>
+                    </template>
                   </el-collapse-item>
                 </el-collapse>
               </template>
@@ -327,6 +385,90 @@
             </el-form-item>
           </template>
 
+          <!-- 意图识别节点配置 -->
+          <template v-if="selectedNode.type === 'intent'">
+            <el-form-item label="分类设置">
+              <el-button type="primary" link @click="addIntentCategory">
+                <el-icon><Plus /></el-icon>添加分类
+              </el-button>
+            </el-form-item>
+            <div v-for="(cat, idx) in selectedNode.config.categories" :key="idx" class="intent-row">
+              <el-input v-model="cat.name" placeholder="分类名" size="small" style="flex: 1" />
+              <el-input v-model="cat.description" placeholder="描述" size="small" style="flex: 2" />
+              <el-button type="danger" link icon="Delete" @click="removeIntentCategory(idx)" />
+            </div>
+          </template>
+
+          <!-- 知识库节点配置 -->
+          <template v-if="selectedNode.type === 'knowledge'">
+            <el-form-item label="知识库">
+              <el-select v-model="selectedNode.config.kb_id" placeholder="选择目标知识库">
+                <el-option v-for="kb in knowledgeBases" :key="kb.id" :label="kb.name" :value="kb.id" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="召回数量">
+              <el-input-number v-model="selectedNode.config.top_k" :min="1" :max="10" />
+            </el-form-item>
+            <el-form-item label="置信度阈值">
+              <el-slider v-model="selectedNode.config.score_threshold" :min="0" :max="1" :step="0.1" />
+            </el-form-item>
+          </template>
+
+          <!-- MCP工具节点配置 -->
+          <template v-if="selectedNode.type === 'mcp'">
+            <el-form-item label="工具列表">
+              <el-select v-model="selectedNode.config.tool_name" placeholder="选择 MCP 工具">
+                <el-option label="Search (Tavily)" value="tavily_search" />
+                <el-option label="PostgreSQL" value="postgres_query" />
+              </el-select>
+            </el-form-item>
+          </template>
+
+          <!-- 插件节点配置 -->
+          <template v-if="selectedNode.type === 'plugin'">
+            <el-form-item label="插件选择">
+              <el-select v-model="selectedNode.config.plugin_id" placeholder="选择要调用的插件" filterable>
+                <el-option
+                  v-for="plugin in availablePlugins"
+                  :key="plugin.id"
+                  :label="plugin.display_name || plugin.name"
+                  :value="plugin.id"
+                />
+                <el-option v-if="availablePlugins.length === 0" label="请先创建或导入插件" value="" disabled />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="插件参数">
+              <el-input 
+                v-model="selectedNode.config.plugin_params" 
+                type="textarea" 
+                :rows="4"
+                placeholder="JSON格式的插件参数"
+              />
+            </el-form-item>
+          </template>
+
+          <!-- 聚合节点配置 -->
+          <template v-if="selectedNode.type === 'aggregator'">
+            <el-form-item label="聚合策略">
+              <el-select v-model="selectedNode.config.strategy">
+                <el-option label="所有分支完成" value="all" />
+                <el-option label="任一分支完成" value="any" />
+              </el-select>
+            </el-form-item>
+          </template>
+
+          <!-- 直接回答节点配置 -->
+          <template v-if="selectedNode.type === 'answer'">
+            <el-form-item label="回答模版">
+              <el-input 
+                v-model="selectedNode.config.answer_template" 
+                type="textarea" 
+                :rows="4"
+                placeholder="可以使用 {{variable}} 引用变量"
+              />
+            </el-form-item>
+          </template>
+
           <!-- 工具节点配置 -->
           <template v-if="isToolNode(selectedNode.type)">
             <el-form-item label="工具参数">
@@ -396,12 +538,22 @@
       <div class="execution-panel" v-if="showExecutionPanel">
         <div class="execution-panel-header">
           <h4>运行结果</h4>
-          <el-button 
-            size="small" 
-            text 
-            @click="showExecutionPanel = false"
-            :icon="Close"
-          />
+          <div class="header-actions">
+            <el-button 
+              size="small" 
+              :type="showDebugMode ? 'primary' : 'default'"
+              @click="showDebugMode = !showDebugMode"
+            >
+              <el-icon><Monitor /></el-icon>
+              {{ showDebugMode ? '简洁模式' : '调试模式' }}
+            </el-button>
+            <el-button 
+              size="small" 
+              text 
+              @click="showExecutionPanel = false"
+              :icon="Close"
+            />
+          </div>
         </div>
         
         <div class="execution-content">
@@ -419,7 +571,22 @@
             </span>
           </div>
 
-          <div class="node-executions" v-if="nodeExecutions.length > 0">
+          <!-- 简洁模式：只显示最终输出 -->
+          <div class="final-result" v-if="!showDebugMode && getFinalResult()">
+            <div class="final-result-header">
+              <el-icon><SuccessFilled /></el-icon>
+              <span>最终输出</span>
+            </div>
+            <div class="final-result-content">
+              <div
+                class="markdown-output"
+                v-html="renderMarkdown(convertFinalContentToMarkdown(getFinalResult()))"
+              />
+            </div>
+          </div>
+
+          <!-- 调试模式：显示所有节点输出 -->
+          <div class="node-executions" v-if="showDebugMode && nodeExecutions.length > 0">
             <div 
               v-for="nodeExecution in nodeExecutions" 
               :key="nodeExecution.nodeId"
@@ -446,7 +613,10 @@
               </div>
 
               <!-- 输入数据 -->
-              <div class="execution-section" v-if="nodeExecution.input">
+              <div 
+                class="execution-section" 
+                v-if="hasData(nodeExecution.input)"
+              >
                 <div class="section-title">输入</div>
                 <div class="section-content">
                   <pre class="data-display">{{ formatData(nodeExecution.input) }}</pre>
@@ -454,16 +624,36 @@
               </div>
 
               <!-- 输出数据 -->
-              <div class="execution-section" v-if="nodeExecution.output || nodeExecution.streamOutput">
+              <div 
+                class="execution-section" 
+                v-if="(nodeExecution.output || nodeExecution.streamOutput)"
+              >
                 <div class="section-title">输出</div>
-                <div class="section-content">
+                <div 
+                  class="section-content"
+                  :class="{ 'markdown-mode': isMarkdownNode(nodeExecution.nodeId) }"
+                >
                   <!-- 流式输出 -->
                   <div v-if="nodeExecution.streamOutput && nodeExecution.status === 'running'" class="stream-output">
                     <div class="stream-content">{{ nodeExecution.streamOutput }}</div>
                     <div class="stream-cursor">|</div>
                   </div>
+                  <!-- Plugin 节点输出折叠显示 -->
+                  <el-collapse v-else-if="isPluginNode(nodeExecution.nodeId)" class="plugin-output-collapse">
+                    <el-collapse-item title="查看原始数据" name="raw">
+                      <pre class="data-display plugin-raw-output">{{ formatData(nodeExecution.output) }}</pre>
+                    </el-collapse-item>
+                  </el-collapse>
                   <!-- 最终输出 -->
-                  <pre v-else-if="nodeExecution.output" class="data-display">{{ formatData(nodeExecution.output) }}</pre>
+                  <div
+                    v-else-if="isMarkdownNode(nodeExecution.nodeId) && nodeExecution.output"
+                    class="markdown-output"
+                    v-html="renderMarkdown(extractMarkdownOutput(nodeExecution.nodeId, nodeExecution.output))"
+                  />
+                  <pre 
+                    v-else-if="nodeExecution.output" 
+                    class="data-display"
+                  >{{ formatData(nodeExecution.output) }}</pre>
                 </div>
               </div>
 
@@ -485,7 +675,7 @@
             </div>
           </div>
 
-          <div v-else class="empty-execution">
+          <div v-if="nodeExecutions.length === 0" class="empty-execution">
             <p>暂无执行记录</p>
           </div>
         </div>
@@ -664,6 +854,26 @@
     </el-dialog>
 
     <!-- 参数输入对话框 -->
+    <el-dialog v-model="apiKeyDialogVisible" title="工作流 API" width="520px">
+      <div class="api-key-section">
+        <el-form label-width="90px">
+          <el-form-item label="调用地址">
+            <el-input v-model="publicExecuteUrl" readonly />
+          </el-form-item>
+          <el-form-item label="API Key">
+            <el-input v-model="apiKey" readonly />
+          </el-form-item>
+        </el-form>
+        <div class="api-key-actions">
+          <el-button @click="copyApiInfo('url')">复制地址</el-button>
+          <el-button @click="copyApiInfo('key')">复制 Key</el-button>
+          <el-button type="warning" :loading="apiKeyLoading" @click="rotateApiKey">轮换 Key</el-button>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="apiKeyDialogVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
     <ParameterInputDialog
       v-model="showParameterDialog"
       :parameters="startNodeParameters"
@@ -678,14 +888,20 @@
 import { ref, reactive, onMounted, onUnmounted, nextTick, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox, ElDialog, ElForm, ElFormItem, ElInput, ElSelect, ElOption, ElButton } from 'element-plus'
-import { DocumentAdd, FolderOpened, Close, VideoPlay, VideoPause, Cpu, Share, Refresh, Document, Link, Cloudy, DataAnalysis, Search, Picture, Operation, DocumentCopy, Delete, Plus, ArrowRight, ChatDotRound, Switch, FullScreen, Connection, SwitchButton } from '@element-plus/icons-vue'
+import { DocumentAdd, FolderOpened, Close, VideoPlay, VideoPause, Cpu, Share, Refresh, Document, Link, Cloudy, DataAnalysis, Search, Picture, Operation, DocumentCopy, Delete, Plus, ArrowRight, ChatDotRound, Switch, FullScreen, Connection, SwitchButton, Aim, Reading, Fold, ChatLineRound, Tools, Monitor, SuccessFilled } from '@element-plus/icons-vue'
 import { workflowApi, type Workflow, type WorkflowDefinition, type WorkflowNode as ApiWorkflowNode, type WorkflowConnection as ApiWorkflowConnection } from '@/api/workflow'
+import { knowledgeApi } from '@/api/knowledge'
 import { llmConfigApi, type LLMConfig } from '@/api/llmConfig'
+import { pluginApi } from '@/api/plugins'
 import { workflowSSEService, type WorkflowExecutionCallbacks } from '@/services/sse'
 import { useUserStore } from '@/stores/user'
 import NodeParameterConfig from './NodeParameterConfig.vue'
 import ParameterInputDialog from './ParameterInputDialog.vue'
 import type { NodeInputOutput } from '@/types'
+import MarkdownIt from 'markdown-it'
+import hljs from 'highlight.js'
+import 'highlight.js/styles/github.css'
+import { generateCodeExecutionMarkdown, toMarkdown, formatAsMarkdown } from '@/utils/markdown-formatter'
 
 // 路由参数
 const route = useRoute()
@@ -697,8 +913,29 @@ const workflowId = computed(() => {
 // 用户store
 const userStore = useUserStore()
 
-// SSE连接状态
-const isSSEConnected = ref(false)
+// Markdown 渲染器（用于 LLM 节点输出）
+const md = new MarkdownIt({
+  html: true,
+  linkify: true,
+  typographer: true,
+  highlight: (str, lang) => {
+    if (lang && hljs.getLanguage(lang)) {
+      try {
+        return hljs.highlight(str, { language: lang }).value
+      } catch {
+        // ignore
+      }
+    }
+    return ''
+  }
+})
+
+const renderMarkdown = (content: string) => {
+  if (!content) return ''
+  return md.render(content)
+}
+
+
 
 // 节点类型定义
 interface NodeType {
@@ -750,6 +987,48 @@ const nodeRefs = ref<Map<string, HTMLElement>>(new Map())
 // 工作流管理相关状态
 const currentWorkflow = ref<Workflow | null>(null)
 const workflows = ref<Workflow[]>([])
+const knowledgeBases = ref<any[]>([])
+const availablePlugins = ref<any[]>([])
+
+// 从后端加载知识库列表
+const loadKnowledgeBases = async () => {
+  try {
+    const response = await knowledgeApi.getKnowledgeBases()
+    const raw = response.data as any
+    const data = Array.isArray(raw) ? raw : raw?.data
+    knowledgeBases.value = Array.isArray(data) ? data : []
+    console.log('已加载知识库列表:', knowledgeBases.value)
+  } catch (error) {
+    console.error('加载知识库列表出错:', error)
+    knowledgeBases.value = []
+  }
+}
+
+const loadPlugins = async () => {
+  try {
+    const res = await pluginApi.list({ page: 1, page_size: 100 })
+    if (res.code === 200) {
+      availablePlugins.value = res.data.items || []
+    } else {
+      availablePlugins.value = []
+    }
+  } catch (error) {
+    console.error('加载插件列表失败:', error)
+    availablePlugins.value = []
+  }
+}
+
+const addIntentCategory = () => {
+  if (!selectedNode.value.config) selectedNode.value.config = {}
+  if (!selectedNode.value.config.categories) {
+    selectedNode.value.config.categories = []
+  }
+  selectedNode.value.config.categories.push({ name: '', description: '' })
+}
+
+const removeIntentCategory = (idx: number) => {
+  selectedNode.value.config.categories.splice(idx, 1)
+}
 const showSaveDialog = ref(false)
 const showLoadDialog = ref(false)
 const saveForm = reactive({
@@ -761,6 +1040,10 @@ const executionId = ref<number | null>(null)
 // 激活/停用相关状态
 const isActivating = ref(false)
 const isDeactivating = ref(false)
+const apiKeyDialogVisible = ref(false)
+const apiKeyLoading = ref(false)
+const apiKey = ref('')
+const publicExecuteUrl = ref('')
 
 // LLM配置相关状态
 const llmConfigs = ref<LLMConfig[]>([])
@@ -822,6 +1105,7 @@ const activeConfigTab = ref('basic')
 
 // 运行结果面板相关状态
 const showExecutionPanel = ref(false)
+const showDebugMode = ref(false)  // 调试模式：显示所有节点输出
 
 // 参数输入对话框相关状态
 const showParameterDialog = ref(false)
@@ -868,12 +1152,10 @@ const setNodeRef = (el: HTMLElement | null, nodeId: string) => {
   }
 }
 
-// 画布右键菜单状态
-const canvasContextMenu = reactive({
-  visible: false,
-  x: 0,
-  y: 0
-})
+// SSE连接状态
+const isSSEConnected = ref(false)
+
+// API 示例（示例已移除）
 
 // 连接点菜单状态
 const connectionPointMenu = reactive({
@@ -902,6 +1184,13 @@ const nodeContextMenu = reactive({
   x: 0,
   y: 0,
   node: null as WorkflowNode | null
+})
+
+// 画布右键菜单状态
+const canvasContextMenu = reactive({
+  visible: false,
+  x: 0,
+  y: 0
 })
 
 // 连接线右键菜单状态
@@ -943,57 +1232,69 @@ const processNodeTypes: NodeType[] = [
     icon: 'Cpu',
     description: '大语言模型处理'
   },
-  // {
-  //   type: 'condition',
-  //   label: '条件分支',
-  //   icon: 'Share',
-  //   description: '条件判断节点'
-  // },
-  // {
-  //   type: 'loop',
-  //   label: '迭代',
-  //   icon: 'Refresh',
-  //   description: '循环迭代节点'
-  // },
+  {
+    type: 'intent',
+    label: '意图识别',
+    icon: 'Aim',
+    description: '智能识别用户真实意图与分类'
+  },
+  {
+    type: 'knowledge',
+    label: '知识库',
+    icon: 'Reading',
+    description: '检索知识库中的相关信息'
+  },
+  {
+    type: 'condition',
+    label: '条件分支',
+    icon: 'Share',
+    description: '条件判断节点'
+  },
+  {
+    type: 'loop',
+    label: '循环迭代',
+    icon: 'Refresh',
+    description: '对列表进行循环处理'
+  },
   {
     type: 'code',
     label: '代码执行',
     icon: 'Document',
     description: '执行代码片段'
   },
-  // {
-  //   type: 'http',
-  //   label: 'HTTP请求',
-  //   icon: 'Link',
-  //   description: 'HTTP API调用'
-  // }
+  {
+    type: 'http',
+    label: 'HTTP请求',
+    icon: 'Link',
+    description: 'HTTP API调用'
+  },
+  {
+    type: 'aggregator',
+    label: '聚合节点',
+    icon: 'Fold',
+    description: '聚合多分支结果'
+  },
+  {
+    type: 'answer',
+    label: '直接回答',
+    icon: 'ChatLineRound',
+    description: '直接返回最终答案给用户'
+  }
 ]
 
 const toolNodeTypes: NodeType[] = [
-  // {
-  //   type: 'weather',
-  //   label: '天气查询',
-  //   icon: 'Cloudy',
-  //   description: '查询天气信息'
-  // },
-  // {
-  //   type: 'calculator',
-  //   label: '计算器',
-  //   icon: 'DataAnalysis',
-  //   description: '数学计算工具'
-  // },
-  // {
-  //   type: 'search',
-  //   label: '搜索',
-  //   icon: 'Search',
-  //   description: '网络搜索工具'
-  // },
-  // {
-  //   type: 'image_gen',
-  //   label: '图像生成',
-  //   icon: 'Picture',
-  //   description: 'AI图像生成'
-  // }
+  {
+    type: 'plugin',
+    label: '插件',
+    icon: 'Connection',
+    description: '调用已安装的插件'
+  },
+  {
+    type: 'mcp',
+    label: 'MCP 工具',
+    icon: 'Tools',
+    description: '调用 MCP 协议定义的外部工具'
+  }
 ]
 
 // 方法
@@ -1136,6 +1437,46 @@ const getDefaultNodeParameters = (nodeType: string): NodeInputOutput => {
         { name: 'output', type: 'string', description: '标准输出', required: false, default_value: '' }
       ]
     },
+    intent: {
+      inputs: [
+        { name: 'query', type: 'string', description: '待识别的文本', required: true, default_value: '', source: 'node' }
+      ],
+      outputs: [
+        { name: 'intent', type: 'string', description: '识别出的意图名称', required: true, default_value: null }
+      ]
+    },
+    knowledge: {
+      inputs: [
+        { name: 'query', type: 'string', description: '检索关键词', required: true, default_value: '', source: 'node' }
+      ],
+      outputs: [
+        { name: 'documents', type: 'array', description: '检索到的文档列表', required: true, default_value: [] }
+      ]
+    },
+    mcp: {
+      inputs: [
+        { name: 'arguments', type: 'object', description: '工具调用参数', required: false, default_value: {}, source: 'node' }
+      ],
+      outputs: [
+        { name: 'result', type: 'any', description: '工具执行结果', required: true, default_value: null }
+      ]
+    },
+    plugin: {
+      inputs: [
+        { name: 'plugin_input', type: 'object', description: '插件输入参数', required: false, default_value: {}, source: 'node' }
+      ],
+      outputs: [
+        { name: 'plugin_output', type: 'any', description: '插件执行结果', required: true, default_value: null }
+      ]
+    },
+    answer: {
+      inputs: [
+        { name: 'context', type: 'any', description: '回答所需的上下文', required: false, default_value: null, source: 'node' }
+      ],
+      outputs: [
+        { name: 'final_answer', type: 'string', description: '最终生成的回答', required: true, default_value: null }
+      ]
+    },
     http: {
       inputs: [
         { name: 'url_params', type: 'object', description: 'URL参数', required: false, default_value: {}, source: 'node' },
@@ -1175,7 +1516,11 @@ const getDefaultConfig = (nodeType: string) => {
       model: '',
       temperature: 0.7,
       prompt: '',
-      max_tokens: 1000
+      max_tokens: 1000,
+      mcp_enabled: false,
+      mcp_servers: [],
+      mcp_tools: [],
+      mcp_timeout: 30
     },
     condition: {
       condition: ''
@@ -1194,6 +1539,30 @@ const getDefaultConfig = (nodeType: string) => {
       url: '',
       headers: '{}',
       body: '{}'
+    },
+    intent: {
+      categories: [
+        { name: '咨询', description: '关于产品或服务的普通咨询' },
+        { name: '投诉', description: '用户对服务的不满' }
+      ]
+    },
+    knowledge: {
+      kb_id: null,
+      top_k: 3,
+      score_threshold: 0.5
+    },
+    mcp: {
+      tool_name: ''
+    },
+    plugin: {
+      plugin_id: '',
+      plugin_params: '{}'
+    },
+    aggregator: {
+      strategy: 'all'
+    },
+    answer: {
+      answer_template: '{{result}}'
     },
     weather: {
       parameters: { location: '' }
@@ -1232,6 +1601,19 @@ const selectNode = (node: WorkflowNode) => {
     }
     if (node.config.prompt === undefined) {
       node.config.prompt = ''
+    }
+    // MCP配置字段初始化
+    if (node.config.mcp_enabled === undefined) {
+      node.config.mcp_enabled = false
+    }
+    if (node.config.mcp_servers === undefined) {
+      node.config.mcp_servers = []
+    }
+    if (node.config.mcp_tools === undefined) {
+      node.config.mcp_tools = []
+    }
+    if (node.config.mcp_timeout === undefined) {
+      node.config.mcp_timeout = 30
     }
   }
   
@@ -1505,6 +1887,124 @@ const getToolParameters = (nodeType: string) => {
   return toolParams[nodeType] || []
 }
 
+// MCP工具相关
+const customMcpServers = ref<any[]>([])
+const customMcpToolsMap = ref<Record<string, any[]>>({})
+
+const builtinMcpCategories = [
+  {
+    name: '数据库工具',
+    servers: [
+      { id: 'sqlite', name: 'SQLite', protocol: 'stdio' },
+      { id: 'postgresql', name: 'PostgreSQL', protocol: 'stdio' },
+      { id: 'mysql', name: 'MySQL', protocol: 'stdio' }
+    ]
+  },
+  {
+    name: '搜索工具',
+    servers: [
+      { id: 'tavily', name: 'Tavily搜索', protocol: 'stdio' }
+    ]
+  },
+  {
+    name: '文件系统',
+    servers: [
+      { id: 'filesystem', name: '文件系统', protocol: 'stdio' }
+    ]
+  },
+  {
+    name: '天气工具',
+    servers: [
+      { id: 'weather', name: '天气查询', protocol: 'stdio' }
+    ]
+  }
+]
+
+const builtinMcpToolsList = {
+  sqlite: [
+    { id: 'sqlite_query', name: 'SQLite查询', description: '执行SQLite数据库查询' },
+    { id: 'sqlite_exec', name: 'SQLite执行', description: '执行SQLite数据库命令' }
+  ],
+  postgresql: [
+    { id: 'postgres_query', name: 'PostgreSQL查询', description: '执行PostgreSQL数据库查询' },
+    { id: 'postgres_exec', name: 'PostgreSQL执行', description: '执行PostgreSQL数据库命令' }
+  ],
+  mysql: [
+    { id: 'mysql_query', name: 'MySQL查询', description: '执行MySQL数据库查询' },
+    { id: 'mysql_exec', name: 'MySQL执行', description: '执行MySQL数据库命令' }
+  ],
+  tavily: [
+    { id: 'tavily_search', name: '网络搜索', description: '使用Tavily执行网络搜索' }
+  ],
+  filesystem: [
+    { id: 'fs_read', name: '读取文件', description: '读取文件内容' },
+    { id: 'fs_write', name: '写入文件', description: '写入文件内容' },
+    { id: 'fs_list', name: '列表目录', description: '列出目录内容' }
+  ],
+  weather: [
+    { id: 'weather_get', name: '获取天气', description: '获取指定位置的天气信息' }
+  ]
+}
+
+const mcpCategories = computed(() => {
+  const categories = [...builtinMcpCategories]
+  if (customMcpServers.value.length > 0) {
+    categories.push({
+      name: '自定义服务器',
+      servers: customMcpServers.value.map(server => ({
+        id: `custom:${server.id}`,
+        name: server.name,
+        protocol: server.transport || server.protocol || 'http'
+      }))
+    })
+  }
+  return categories
+})
+
+const mcpToolsList = computed(() => ({
+  ...builtinMcpToolsList,
+  ...customMcpToolsMap.value
+}))
+
+const loadCustomMcpServers = async () => {
+  try {
+    const response = await fetch('/api/mcp-market/servers')
+    const data = await response.json()
+    const servers = Array.isArray(data.servers) ? data.servers : []
+    customMcpServers.value = servers
+
+    const toolsMap: Record<string, any[]> = {}
+    servers.forEach(server => {
+      const serverId = `custom:${server.id}`
+      const tools = Array.isArray(server.tools) ? server.tools : []
+      toolsMap[serverId] = tools.map((tool: any) => ({
+        id: tool.name || tool.id,
+        name: tool.display_name || tool.name || tool.id,
+        description: tool.description || ''
+      }))
+    })
+
+    customMcpToolsMap.value = toolsMap
+  } catch (error) {
+    console.error('加载自定义MCP服务器失败:', error)
+  }
+}
+
+// 根据选中的MCP服务器获取可用工具
+const getAvailableMcpTools = (serverIds: string[]) => {
+  if (!serverIds || serverIds.length === 0) {
+    return []
+  }
+  
+  const tools: any[] = []
+  serverIds.forEach(serverId => {
+    const serverTools = (mcpToolsList.value as any)[serverId] || []
+    tools.push(...serverTools)
+  })
+  
+  return tools
+}
+
 // SSE初始化和回调处理
 const initializeSSE = async () => {
   try {
@@ -1560,7 +2060,8 @@ const initializeSSE = async () => {
         nodeExecutions.value.push({
           nodeId: nodeId,
           status: 'running',
-          input: {},  // started状态没有input数据，将在completed时更新
+          // 如果启动事件包含输入信息，则保存
+          input: data.input || data.inputs || {},
           output: null,
           error: null,
           startTime: data.started_at ? new Date(data.started_at) : new Date(),
@@ -1581,10 +2082,17 @@ const initializeSSE = async () => {
         const execution = nodeExecutions.value.find(e => e.nodeId === nodeId && e.status === 'running')
         if (execution) {
           execution.status = 'completed'
-          execution.output = data.output || {}  // 使用正确的output字段
-          // 如果output中包含输入数据（如start节点），也更新input
-          if (data.output && data.output.user_input) {
+          execution.output = data.output || {}
+          // 优先使用 output 中的 input_parameters 字段（代码节点会返回该字段）
+          if (data.output && data.output.input_parameters) {
+            execution.input = data.output.input_parameters
+          } else if (data.input_parameters) {
+            execution.input = data.input_parameters
+          } else if (data.output && data.output.user_input) {
             execution.input = data.output.user_input || {}
+          } else if (!execution.input || Object.keys(execution.input).length === 0) {
+            // 回退：尝试从 data 中的 inputs 字段或 resolved_inputs 中取值
+            execution.input = data.inputs || data.resolved_inputs || execution.input || {}
           }
           execution.endTime = data.completed_at ? new Date(data.completed_at) : new Date()
         }
@@ -1901,8 +2409,278 @@ const getNodeStatusText = (status: string) => {
   }
 }
 
+// 获取最终结果（优先显示 LLM 节点的输出）
+const getFinalResult = () => {
+  if (nodeExecutions.value.length === 0) return null
+  
+  // 优先查找 LLM 节点的输出（倒序查找最后一个执行的 LLM 节点）
+  for (let i = nodeExecutions.value.length - 1; i >= 0; i--) {
+    const execution = nodeExecutions.value[i]
+    const node = getNodeById(execution.nodeId)
+    
+    // 查找 LLM 节点
+    if (node?.type === 'llm' && execution.status === 'completed') {
+      const raw = execution.output || execution.streamOutput || null
+      const content = extractMarkdownOutput(execution.nodeId, execution.output) || execution.streamOutput || ''
+      if (content || raw) {
+        return {
+          nodeId: execution.nodeId,
+          nodeName: node?.name || 'LLM节点',
+          nodeType: node?.type,
+          isMarkdown: true,
+          content,
+          rawOutput: raw,
+          status: execution.status
+        }
+      }
+    }
+  }
+  
+  // 如果没有 LLM 节点，查找代码节点或其他有意义的输出节点
+  for (let i = nodeExecutions.value.length - 1; i >= 0; i--) {
+    const execution = nodeExecutions.value[i]
+    const node = getNodeById(execution.nodeId)
+    
+    // 跳过开始节点、结束节点、条件分支节点、意图识别节点
+    if (node?.type === 'start' || node?.type === 'end' || node?.type === 'condition' || node?.type === 'intent') {
+      continue
+    }
+    
+    // 如果有输出或流式输出
+    if (execution.output || execution.streamOutput) {
+      const raw = execution.output || execution.streamOutput
+      const isMarkdown = isMarkdownNode(execution.nodeId)
+      let content = ''
+      
+      if (isMarkdown) {
+        content = extractMarkdownOutput(execution.nodeId, execution.output) || execution.streamOutput || ''
+      } else {
+        content = formatData(raw)
+      }
+      
+      if (content || raw) {
+        return {
+          nodeId: execution.nodeId,
+          nodeName: node?.name || '未知节点',
+          nodeType: node?.type,
+          isMarkdown,
+          content,
+          rawOutput: raw,
+          status: execution.status
+        }
+      }
+    }
+    
+    // 如果有错误
+    if (execution.error) {
+      return {
+        nodeId: execution.nodeId,
+        nodeName: node?.name || '未知节点',
+        nodeType: node?.type,
+        isMarkdown: false,
+        content: `错误: ${execution.error}`,
+        status: 'failed'
+      }
+    }
+  }
+  
+  return null
+}
+
+// 将最终结果转换为 Markdown 文本
+const convertFinalContentToMarkdown = (finalResult: any) => {
+  if (!finalResult) return ''
+
+  // 已经是 Markdown 的直接返回
+  if (finalResult.isMarkdown && finalResult.content) return finalResult.content
+
+  // 优先使用原始输出构建代码执行报告（适用于 code/python 节点）
+  const raw = finalResult.rawOutput !== undefined ? finalResult.rawOutput : null
+  if (raw) {
+    // 如果看起来是代码执行结果（包含 success/code/result 等字段），使用专用生成器
+    if (raw.code || raw.result !== undefined || raw.success !== undefined || finalResult.nodeType === 'code' || finalResult.nodeType === 'python') {
+      try {
+        return generateCodeExecutionMarkdown(raw)
+      } catch {
+        // fallback
+      }
+    }
+    // 其它对象直接转换为 markdown
+    return toMarkdown(raw)
+  }
+
+  // 如果只有 content 字符串，尝试解析为 JSON，否则原样转为 markdown
+  if (finalResult.content) {
+    const c = finalResult.content
+    if (typeof c === 'string') {
+      try {
+        const parsed = JSON.parse(c)
+        return toMarkdown(parsed)
+      } catch {
+        return toMarkdown(c)
+      }
+    }
+    return toMarkdown(c)
+  }
+
+  return ''
+}
+
 const getNodeById = (nodeId: string) => {
   return nodes.value.find(node => node.id === nodeId)
+}
+
+const isStartOrEndNode = (nodeId: string) => {
+  const node = getNodeById(nodeId)
+  return node?.type === 'start' || node?.type === 'end'
+}
+
+const isLLMNode = (nodeId: string) => {
+  const node = getNodeById(nodeId)
+  return node?.type === 'llm'
+}
+
+const isKnowledgeNode = (nodeId: string) => {
+  const node = getNodeById(nodeId)
+  return node?.type === 'knowledge'
+}
+
+const isPluginNode = (nodeId: string) => {
+  const node = getNodeById(nodeId)
+  return node?.type === 'plugin'
+}
+
+const isAnswerNode = (nodeId: string) => {
+  const node = getNodeById(nodeId)
+  return node?.type === 'answer'
+}
+
+const isMarkdownNode = (nodeId: string) => {
+  return isLLMNode(nodeId) || isKnowledgeNode(nodeId) || isAnswerNode(nodeId)
+}
+
+const extractLLMText = (output: any): string => {
+  if (!output) return ''
+
+  if (typeof output === 'string') {
+    return output
+  }
+
+  if (output.response && typeof output.response === 'string') {
+    return output.response
+  }
+
+  if (output.data && typeof output.data === 'string') {
+    return output.data
+  }
+
+  if (output.data && typeof output.data.response === 'string') {
+    return output.data.response
+  }
+
+  try {
+    return JSON.stringify(output, null, 2)
+  } catch {
+    return String(output)
+  }
+}
+
+const formatScore = (score: any): string => {
+  if (typeof score === 'number') {
+    return score.toFixed(3)
+  }
+  if (score === null || score === undefined) {
+    return ''
+  }
+  return String(score)
+}
+
+const buildKnowledgeMarkdown = (output: any): string => {
+  if (!output) return ''
+
+  const results = output.results || output.data?.results
+  const context = output.context
+  const sections: string[] = []
+
+  if (context && typeof context === 'string') {
+    sections.push('## 检索内容', context)
+  }
+
+  if (Array.isArray(results) && results.length > 0) {
+    sections.push('## 检索结果')
+    results.forEach((item: any, index: number) => {
+      const title = `### 结果 ${index + 1}`
+      const content = item?.content ? String(item.content) : ''
+      const source = item?.metadata?.source ? String(item.metadata.source) : ''
+      const score = formatScore(item?.similarity_score)
+      const metaLines = []
+      if (source) metaLines.push(`- 来源: ${source}`)
+      if (score) metaLines.push(`- 相似度: ${score}`)
+
+      const blockParts = [title]
+      if (content) blockParts.push(content)
+      if (metaLines.length) blockParts.push(metaLines.join('\n'))
+      sections.push(blockParts.join('\n\n'))
+    })
+  }
+
+  if (sections.length === 0) {
+    try {
+      return JSON.stringify(output, null, 2)
+    } catch {
+      return String(output)
+    }
+  }
+
+  return sections.join('\n\n')
+}
+
+const extractMarkdownOutput = (nodeId: string, output: any): string => {
+  if (isLLMNode(nodeId)) {
+    return extractLLMText(output)
+  }
+  if (isKnowledgeNode(nodeId)) {
+    return buildKnowledgeMarkdown(output)
+  }
+  if (isAnswerNode(nodeId)) {
+    // 提取 answer 节点的回答内容
+    if (output?.answer && typeof output.answer === 'string') {
+      return output.answer
+    }
+    if (output?.data?.answer && typeof output.data.answer === 'string') {
+      return output.data.answer
+    }
+    if (typeof output === 'string') {
+      return output
+    }
+  }
+  try {
+    return JSON.stringify(output, null, 2)
+  } catch {
+    return String(output)
+  }
+}
+
+const hasData = (data: any): boolean => {
+  if (data === null || data === undefined) return false
+
+  if (typeof data === 'string') {
+    return data.trim().length > 0
+  }
+
+  if (typeof data === 'number' || typeof data === 'boolean') {
+    return true
+  }
+
+  if (Array.isArray(data)) {
+    return data.length > 0
+  }
+
+  if (typeof data === 'object') {
+    return Object.keys(data).length > 0
+  }
+
+  return true
 }
 
 const formatData = (data: any) => {
@@ -2496,6 +3274,71 @@ const deactivateWorkflow = async () => {
   }
 }
 
+const openApiKeyDialog = async () => {
+  if (!currentWorkflow.value) return
+  apiKeyDialogVisible.value = true
+  await fetchApiKey()
+}
+
+const fetchApiKey = async () => {
+  if (!currentWorkflow.value) return
+  try {
+    apiKeyLoading.value = true
+    const res = await workflowApi.getWorkflowApiKey(currentWorkflow.value.id)
+    apiKey.value = res.data.api_key
+    publicExecuteUrl.value = res.data.public_execute_url.startsWith('http')
+      ? res.data.public_execute_url
+      : `${window.location.origin}${res.data.public_execute_url}`
+  } catch (error) {
+    console.error('获取 API Key 失败:', error)
+    ElMessage.error('获取 API Key 失败')
+  } finally {
+    apiKeyLoading.value = false
+  }
+}
+
+const rotateApiKey = async () => {
+  if (!currentWorkflow.value) return
+  try {
+    apiKeyLoading.value = true
+    const res = await workflowApi.rotateWorkflowApiKey(currentWorkflow.value.id)
+    apiKey.value = res.data.api_key
+    publicExecuteUrl.value = res.data.public_execute_url.startsWith('http')
+      ? res.data.public_execute_url
+      : `${window.location.origin}${res.data.public_execute_url}`
+    ElMessage.success('已轮换 API Key')
+  } catch (error) {
+    console.error('轮换 API Key 失败:', error)
+    ElMessage.error('轮换 API Key 失败')
+  } finally {
+    apiKeyLoading.value = false
+  }
+}
+
+const copyApiInfo = async (type: 'url' | 'key') => {
+  const text = type === 'url' ? publicExecuteUrl.value : apiKey.value
+  if (!text) return
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+    } else {
+      const textarea = document.createElement('textarea')
+      textarea.value = text
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.focus()
+      textarea.select()
+      document.execCommand('copy')
+      document.body.removeChild(textarea)
+    }
+    ElMessage.success(type === 'url' ? '已复制地址' : '已复制 Key')
+  } catch (error) {
+    console.error('复制失败:', error)
+    ElMessage.error('复制失败')
+  }
+}
+
 // 右键菜单相关方法
 const showNodeContextMenu = (event: MouseEvent, node: WorkflowNode) => {
   event.preventDefault()
@@ -2592,6 +3435,13 @@ onMounted(async () => {
   } catch (error) {
     console.error('加载工作流列表失败:', error)
   }
+
+  // 加载知识库列表
+  try {
+    await loadKnowledgeBases()
+  } catch (error) {
+    console.error('加载知识库列表失败:', error)
+  }
   
   // 加载LLM配置列表
   try {
@@ -2599,6 +3449,20 @@ onMounted(async () => {
     llmConfigs.value = response.data || []
   } catch (error) {
     console.error('加载LLM配置失败:', error)
+  }
+
+  // 加载自定义MCP服务器列表
+  try {
+    await loadCustomMcpServers()
+  } catch (error) {
+    console.error('加载自定义MCP服务器失败:', error)
+  }
+
+  // 加载插件列表
+  try {
+    await loadPlugins()
+  } catch (error) {
+    console.error('加载插件列表失败:', error)
   }
   
   // 根据路由参数加载工作流或创建新工作流
@@ -2736,7 +3600,7 @@ onUnmounted(() => {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: #1e293b;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 50%, #e2e8f0 100%);
 }
 
 .editor-header {
@@ -2744,18 +3608,33 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 16px 24px;
-  background: #334155;
-  border-bottom: 1px solid #475569;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .editor-header h2 {
   margin: 0;
-  color: #e2e8f0;
+  color: #1a202c;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.01em;
 }
 
 .header-actions {
   display: flex;
   gap: 12px;
+}
+
+.api-key-section {
+  padding: 4px 0;
+}
+
+.api-key-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 8px;
 }
 
 .editor-content {
@@ -2766,10 +3645,11 @@ onUnmounted(() => {
 
 .toolbar {
   width: 280px;
-  background: #334155;
-  border-right: 1px solid #475569;
+  background: #ffffff;
+  border-right: 1px solid #e2e8f0;
   padding: 16px;
   overflow-y: auto;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.04);
 }
 
 .tool-group {
@@ -2778,11 +3658,12 @@ onUnmounted(() => {
 
 .tool-group h4 {
   margin: 0 0 12px 0;
-  color: #e2e8f0;
+  color: #1a202c;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   padding-bottom: 8px;
-  border-bottom: 1px solid #475569;
+  border-bottom: 1px solid #e2e8f0;
+  letter-spacing: 0.01em;
 }
 
 .node-types {
@@ -2796,20 +3677,21 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  background: #475569;
-  border: 1px solid #64748b;
-  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
   cursor: grab;
   transition: all 0.2s;
   user-select: none;
-  color: #e2e8f0;
+  color: #2d3748;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .node-type-item:hover {
-  background: #5b6b7a;
-  border-color: #8b5cf6;
+  background: #f8fafc;
+  border-color: #3498db;
   transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(139, 92, 246, 0.2);
+  box-shadow: 0 2px 8px rgba(52, 152, 219, 0.15);
 }
 
 .node-type-item:active {
@@ -2832,21 +3714,21 @@ onUnmounted(() => {
   height: 100%;
   position: relative;
   background: 
-    radial-gradient(circle, #64748b 1px, transparent 1px);
+    radial-gradient(circle, #cbd5e0 1px, transparent 1px);
   background-size: 20px 20px;
-  background-color: #1e293b;
+  background-color: #f8fafc;
   overflow: hidden;
 }
 
 .workflow-node {
   position: absolute;
   width: 180px;
-  background: #334155;
-  border: 2px solid #64748b;
+  background: #ffffff;
+  border: 2px solid #e2e8f0;
   border-radius: 8px;
   cursor: move;
   transition: all 0.2s;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   user-select: none;
 }
 
@@ -2855,13 +3737,13 @@ onUnmounted(() => {
 }
 
 .workflow-node:hover {
-  border-color: #8b5cf6;
-  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+  border-color: #3498db;
+  box-shadow: 0 4px 16px rgba(52, 152, 219, 0.2);
 }
 
 .workflow-node.selected {
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.3);
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
 }
 
 .workflow-node.running {
@@ -2875,6 +3757,103 @@ onUnmounted(() => {
 
 .workflow-node.error {
   border-color: #ef4444;
+}
+
+/* 节点类型颜色 */
+.workflow-node.node-type-start {
+  border-left: 4px solid #10b981;
+}
+.workflow-node.node-type-start .node-header {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  color: #065f46;
+}
+
+.workflow-node.node-type-end {
+  border-left: 4px solid #6b7280;
+}
+.workflow-node.node-type-end .node-header {
+  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+  color: #374151;
+}
+
+.workflow-node.node-type-llm {
+  border-left: 4px solid #8b5cf6;
+}
+.workflow-node.node-type-llm .node-header {
+  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+  color: #5b21b6;
+}
+
+.workflow-node.node-type-condition {
+  border-left: 4px solid #f59e0b;
+}
+.workflow-node.node-type-condition .node-header {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  color: #92400e;
+}
+
+.workflow-node.node-type-plugin {
+  border-left: 4px solid #3b82f6;
+}
+.workflow-node.node-type-plugin .node-header {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  color: #1e40af;
+}
+
+.workflow-node.node-type-answer {
+  border-left: 4px solid #ec4899;
+}
+.workflow-node.node-type-answer .node-header {
+  background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%);
+  color: #9d174d;
+}
+
+.workflow-node.node-type-knowledge {
+  border-left: 4px solid #14b8a6;
+}
+.workflow-node.node-type-knowledge .node-header {
+  background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%);
+  color: #0f766e;
+}
+
+.workflow-node.node-type-code {
+  border-left: 4px solid #64748b;
+}
+.workflow-node.node-type-code .node-header {
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  color: #334155;
+}
+
+.workflow-node.node-type-http {
+  border-left: 4px solid #06b6d4;
+}
+.workflow-node.node-type-http .node-header {
+  background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%);
+  color: #0e7490;
+}
+
+.workflow-node.node-type-variable {
+  border-left: 4px solid #a855f7;
+}
+.workflow-node.node-type-variable .node-header {
+  background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%);
+  color: #7e22ce;
+}
+
+.workflow-node.node-type-loop {
+  border-left: 4px solid #22c55e;
+}
+.workflow-node.node-type-loop .node-header {
+  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  color: #15803d;
+}
+
+.workflow-node.node-type-agent {
+  border-left: 4px solid #f97316;
+}
+.workflow-node.node-type-agent .node-header {
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  color: #c2410c;
 }
 
 @keyframes pulse {
@@ -2894,26 +3873,27 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 12px;
-  background: #475569;
-  border-bottom: 1px solid #64748b;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
   border-radius: 6px 6px 0 0;
 }
 
 .node-header span {
   flex: 1;
-  font-weight: 500;
-  color: #e2e8f0;
+  font-weight: 600;
+  color: #1a202c;
 }
 
 .node-content {
   padding: 12px;
+  background: #ffffff;
 }
 
 .node-content p {
   margin: 0;
   font-size: 12px;
-  color: #cbd5e1;
-  line-height: 1.4;
+  color: #4a5568;
+  line-height: 1.5;
 }
 
 .node-result {
@@ -2924,19 +3904,21 @@ onUnmounted(() => {
   position: absolute;
   width: 12px;
   height: 12px;
-  border: 2px solid #8b5cf6;
+  border: 2px solid #3498db;
   border-radius: 50%;
-  background: #334155;
+  background: #ffffff;
   cursor: pointer;
   transition: all 0.2s;
   z-index: 10;
   top: 50%;
   transform: translateY(-50%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 .connection-point:hover {
-  background: #8b5cf6;
+  background: #3498db;
   transform: translateY(-50%) scale(1.3);
+  box-shadow: 0 2px 6px rgba(52, 152, 219, 0.3);
 }
 
 .input-point {
@@ -2958,7 +3940,7 @@ onUnmounted(() => {
 }
 
 .connection-line {
-  stroke: #8b5cf6;
+  stroke: #3498db;
   stroke-width: 2;
   fill: none;
   pointer-events: all;
@@ -2967,17 +3949,17 @@ onUnmounted(() => {
 }
 
 .connection-line:hover {
-  stroke: #a78bfa;
+  stroke: #2980b9;
   stroke-width: 3;
 }
 
 .connection-line.selected {
-  stroke: #f59e0b;
+  stroke: #f39c12;
   stroke-width: 3;
 }
 
 .temp-connection-line {
-  stroke: #f59e0b;
+  stroke: #f39c12;
   stroke-width: 2;
   fill: none;
   stroke-dasharray: 5,5;
@@ -3048,10 +4030,10 @@ onUnmounted(() => {
 
 .variable-selector {
   position: fixed;
-  background: #374151;
-  border: 1px solid #64748b;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   z-index: 9999;
   max-height: 300px;
   overflow-y: auto;
@@ -3063,14 +4045,15 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 8px 12px;
-  background: #4b5563;
-  border-bottom: 1px solid #64748b;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
   font-size: 12px;
-  color: #e2e8f0;
+  color: #2d3748;
+  font-weight: 600;
 }
 
 .variable-hint {
-  color: #94a3b8;
+  color: #718096;
   font-size: 11px;
 }
 
@@ -3082,7 +4065,7 @@ onUnmounted(() => {
   padding: 8px 12px;
   cursor: pointer;
   transition: background-color 0.2s;
-  border-bottom: 1px solid #4b5563;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .variable-item:last-child {
@@ -3091,7 +4074,7 @@ onUnmounted(() => {
 
 .variable-item:hover,
 .variable-item.active {
-  background: #4b5563;
+  background: #f8fafc;
 }
 
 .variable-main {
@@ -3102,27 +4085,28 @@ onUnmounted(() => {
 }
 
 .variable-name {
-  color: #e2e8f0;
+  color: #1a202c;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .variable-type {
-  color: #94a3b8;
+  color: #718096;
   font-size: 11px;
-  background: #64748b;
+  background: #f1f5f9;
   padding: 2px 6px;
   border-radius: 4px;
+  border: 1px solid #e2e8f0;
 }
 
 .variable-description {
-  color: #94a3b8;
+  color: #718096;
   font-size: 12px;
   margin-bottom: 2px;
 }
 
 .variable-source {
-  color: #6b7280;
+  color: #a0aec0;
   font-size: 11px;
 }
 </style>
@@ -3130,16 +4114,27 @@ onUnmounted(() => {
 <style scoped>
 .properties-panel {
   width: 450px;
-  background: #334155;
-  border-left: 1px solid #475569;
+  background: #ffffff;
+  border-left: 1px solid #e2e8f0;
   padding: 16px;
   overflow-y: auto;
+  box-shadow: -2px 0 8px rgba(0, 0, 0, 0.04);
+}
+
+/* 让“提示词”等表单项占满面板宽度，使输入框更宽 */
+.properties-panel :deep(.el-form) {
+  width: 100%;
+}
+
+.properties-panel :deep(.el-form-item) {
+  width: 100%;
 }
 
 .properties-panel h4 {
   margin: 0 0 16px 0;
-  color: #e2e8f0;
-  font-weight: 600;
+  color: #1a202c;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 .tool-param {
@@ -3149,11 +4144,12 @@ onUnmounted(() => {
 /* 运行结果面板样式 */
 .execution-panel {
   width: 40%;
-  background: #334155;
-  border-left: 1px solid #475569;
+  background: #ffffff;
+  border-left: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  box-shadow: -2px 0 8px rgba(0, 0, 0, 0.04);
 }
 
 .execution-panel-header {
@@ -3161,20 +4157,28 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-bottom: 1px solid #475569;
-  background: #3e4c5a;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
 }
 
 .execution-panel-header h4 {
   margin: 0;
-  color: #e2e8f0;
-  font-weight: 600;
+  color: #1a202c;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.execution-panel-header .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .execution-content {
   flex: 1;
   padding: 16px;
   overflow-y: auto;
+  background: #f8fafc;
 }
 
 .execution-status {
@@ -3183,13 +4187,64 @@ onUnmounted(() => {
   align-items: center;
   margin-bottom: 16px;
   padding: 12px;
-  background: #3e4c5a;
+  background: #ffffff;
   border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .execution-time {
-  color: #94a3b8;
+  color: #718096;
   font-size: 12px;
+}
+
+/* 最终结果样式 */
+.final-result {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border-radius: 12px;
+  padding: 20px;
+  border-left: 4px solid #22c55e;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+  margin-bottom: 16px;
+}
+
+.final-result-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: #166534;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.final-result-header .el-icon {
+  font-size: 20px;
+  color: #22c55e;
+}
+
+.final-result-content {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 16px;
+  border: 1px solid #bbf7d0;
+}
+
+.final-result-content .markdown-output {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #374151;
+}
+
+.final-result-content .data-display {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #374151;
+  background: transparent;
 }
 
 .node-executions {
@@ -3199,26 +4254,25 @@ onUnmounted(() => {
 }
 
 .node-execution-item {
-  background: #3e4c5a;
-  border-radius: 8px;
+  background: linear-gradient(135deg, #eef4ff 0%, #e0f2ff 100%);
+  border-radius: 12px;
   padding: 16px;
-  border-left: 4px solid #64748b;
+  border-left: 4px solid #3b82f6;
   transition: all 0.3s ease;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
 }
 
 .node-execution-item.running {
-  border-left-color: #f59e0b;
-  background: rgba(245, 158, 11, 0.1);
+  border-left-color: #38bdf8;
 }
 
 .node-execution-item.completed {
-  border-left-color: #10b981;
-  background: rgba(16, 185, 129, 0.1);
+  border-left-color: #22c55e;
 }
 
 .node-execution-item.failed {
   border-left-color: #ef4444;
-  background: rgba(239, 68, 68, 0.1);
+  background: linear-gradient(135deg, #fee2e2 0%, #ffe4e6 100%);
 }
 
 .node-execution-header {
@@ -3235,7 +4289,8 @@ onUnmounted(() => {
 }
 
 .node-name {
-  color: #e2e8f0;
+  color: #1a202c;
+  font-weight: 600;
   font-weight: 500;
 }
 
@@ -3253,20 +4308,89 @@ onUnmounted(() => {
 }
 
 .section-content {
-  background: #1e293b;
+  background: #ffffff;
   border-radius: 6px;
   padding: 12px;
-  border: 1px solid #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.section-content.markdown-mode {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.markdown-output {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 12px 16px;
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 1.6;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+}
+
+.markdown-output :deep(h1),
+.markdown-output :deep(h2),
+.markdown-output :deep(h3) {
+  margin: 0.8em 0 0.4em;
+  font-weight: 600;
+}
+
+.markdown-output :deep(p) {
+  margin: 0.4em 0;
+}
+
+.markdown-output :deep(ul),
+.markdown-output :deep(ol) {
+  padding-left: 1.4em;
+  margin: 0.4em 0;
+}
+
+.markdown-output :deep(code),
+.markdown-output :deep(pre) {
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
 }
 
 .data-display {
   margin: 0;
-  color: #e2e8f0;
+  color: #111827;
   font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
   font-size: 12px;
   line-height: 1.4;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+/* Plugin 节点输出折叠样式 */
+.plugin-output-collapse {
+  border: none;
+}
+
+.plugin-output-collapse :deep(.el-collapse-item__header) {
+  background: #f8fafc;
+  border-radius: 6px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: #64748b;
+  height: 32px;
+  line-height: 32px;
+}
+
+.plugin-output-collapse :deep(.el-collapse-item__wrap) {
+  border: none;
+}
+
+.plugin-output-collapse :deep(.el-collapse-item__content) {
+  padding: 8px 0 0 0;
+}
+
+.plugin-raw-output {
+  max-height: 300px;
+  overflow-y: auto;
+  background: #f1f5f9;
+  border-radius: 6px;
+  padding: 8px 12px;
 }
 
 .stream-output {
@@ -3276,7 +4400,7 @@ onUnmounted(() => {
 }
 
 .stream-content {
-  color: #e2e8f0;
+  color: #111827;
   font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
   font-size: 12px;
   line-height: 1.4;
@@ -3328,59 +4452,70 @@ onUnmounted(() => {
   font-size: 14px;
 }
 
-/* Element Plus 组件深色主题适配 */
+/* Element Plus 组件浅色主题适配 */
 .workflow-editor :deep(.el-button) {
-  background: #475569;
-  border-color: #64748b;
-  color: #e2e8f0;
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #2d3748;
 }
 
 .workflow-editor :deep(.el-button:hover) {
-  background: #5b6b7a;
-  border-color: #8b5cf6;
-  color: #e2e8f0;
+  background: #f8fafc;
+  border-color: #cbd5e0;
+  color: #1a202c;
 }
 
 .workflow-editor :deep(.el-button--primary) {
-  background: #8b5cf6;
-  border-color: #8b5cf6;
+  background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+  border-color: #3498db;
   color: #ffffff;
 }
 
 .workflow-editor :deep(.el-button--primary:hover) {
-  background: #a78bfa;
-  border-color: #a78bfa;
+  background: linear-gradient(135deg, #2980b9 0%, #1f6391 100%);
+  border-color: #2980b9;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
 }
 
 .workflow-editor :deep(.el-button--success) {
-  background: #10b981;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
   border-color: #10b981;
   color: #ffffff;
 }
 
 .workflow-editor :deep(.el-button--success:hover) {
-  background: #34d399;
-  border-color: #34d399;
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  border-color: #059669;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
 }
 
 .workflow-editor :deep(.el-input__wrapper) {
-  background: #475569;
-  border: 1px solid #64748b;
-  box-shadow: none;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
 }
 
 .workflow-editor :deep(.el-input__inner) {
-  color: #e2e8f0;
+  color: #2d3748;
   background: transparent;
+  font-size: 14px;
 }
 
 .workflow-editor :deep(.el-input__wrapper:hover) {
-  border-color: #8b5cf6;
+  border-color: #cbd5e0;
 }
 
 .workflow-editor :deep(.el-input__wrapper.is-focus) {
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.2);
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.1);
+}
+
+.workflow-editor :deep(.el-input__inner::placeholder) {
+  color: #718096;
+  opacity: 1;
 }
 
 .workflow-editor :deep(.el-select) {
@@ -3394,38 +4529,45 @@ onUnmounted(() => {
 }
 
 .workflow-editor :deep(.el-textarea__inner) {
-  background: #475569;
-  border-color: #64748b;
-  color: #e2e8f0;
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #2d3748;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .workflow-editor :deep(.el-textarea__inner:hover) {
-  border-color: #8b5cf6;
+  border-color: #cbd5e0;
 }
 
 .workflow-editor :deep(.el-textarea__inner:focus) {
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.2);
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.1);
 }
 
-/* 表单标签深色主题样式 */
+.workflow-editor :deep(.el-textarea__inner::placeholder) {
+  color: #718096;
+  opacity: 1;
+}
+
+/* 表单标签浅色主题样式 */
 .workflow-editor :deep(.el-form-item__label) {
-  color: #e2e8f0 !important;
-  font-weight: 500;
+  color: #1a202c !important;
+  font-weight: 600;
 }
 
 .workflow-editor :deep(.el-form-item__content) {
-  color: #e2e8f0;
+  color: #2d3748;
 }
 
-/* Tab组件深色主题样式 */
+/* Tab组件浅色主题样式 */
 .workflow-editor :deep(.el-tabs) {
   background: transparent;
 }
 
 .workflow-editor :deep(.el-tabs__header) {
   background: transparent;
-  border-bottom: 1px solid #475569;
+  border-bottom: 1px solid #e2e8f0;
   margin: 0 0 16px 0;
 }
 
@@ -3438,7 +4580,7 @@ onUnmounted(() => {
 }
 
 .workflow-editor :deep(.el-tabs__item) {
-  color: #94a3b8;
+  color: #718096;
   background: transparent;
   border: none;
   padding: 0 16px;
@@ -3447,21 +4589,22 @@ onUnmounted(() => {
 }
 
 .workflow-editor :deep(.el-tabs__item:hover) {
-  color: #e2e8f0;
+  color: #2d3748;
 }
 
 .workflow-editor :deep(.el-tabs__item.is-active) {
-  color: #8b5cf6;
+  color: #3498db;
   background: transparent;
+  font-weight: 600;
 }
 
 .workflow-editor :deep(.el-tabs__active-bar) {
-  background-color: #8b5cf6;
+  background-color: #3498db;
 }
 
 .workflow-editor :deep(.el-tabs__content) {
   background: transparent;
-  color: #e2e8f0;
+  color: #2d3748;
 }
 
 .workflow-editor :deep(.el-tab-pane) {
@@ -3470,34 +4613,38 @@ onUnmounted(() => {
 
 /* 滚动条样式 */
 .toolbar::-webkit-scrollbar,
-.properties-panel::-webkit-scrollbar {
+.properties-panel::-webkit-scrollbar,
+.execution-content::-webkit-scrollbar {
   width: 6px;
 }
 
 .toolbar::-webkit-scrollbar-track,
-.properties-panel::-webkit-scrollbar-track {
-  background: #475569;
+.properties-panel::-webkit-scrollbar-track,
+.execution-content::-webkit-scrollbar-track {
+  background: #f1f5f9;
   border-radius: 3px;
 }
 
 .toolbar::-webkit-scrollbar-thumb,
-.properties-panel::-webkit-scrollbar-thumb {
-  background: #64748b;
+.properties-panel::-webkit-scrollbar-thumb,
+.execution-content::-webkit-scrollbar-thumb {
+  background: #cbd5e0;
   border-radius: 3px;
 }
 
 .toolbar::-webkit-scrollbar-thumb:hover,
-.properties-panel::-webkit-scrollbar-thumb:hover {
-  background: #8b5cf6;
+.properties-panel::-webkit-scrollbar-thumb:hover,
+.execution-content::-webkit-scrollbar-thumb:hover {
+  background: #a0aec0;
 }
 
 /* 右键菜单样式 */
 .context-menu {
   position: fixed;
-  background: #334155;
-  border: 1px solid #475569;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
   z-index: 1000;
   min-width: 200px;
   max-height: 400px;
@@ -3522,13 +4669,23 @@ onUnmounted(() => {
   margin-bottom: 0;
 }
 
+.context-menu-header {
+  padding: 8px 16px;
+  font-size: 13px;
+  color: #1a202c;
+  font-weight: 700;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
 .context-menu-group-title {
   padding: 4px 16px;
   font-size: 12px;
-  color: #94a3b8;
-  font-weight: 500;
+  color: #718096;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  background: #f8fafc;
 }
 
 .context-menu-item {
@@ -3538,13 +4695,13 @@ onUnmounted(() => {
   padding: 8px 16px;
   cursor: pointer;
   font-size: 14px;
-  color: #e2e8f0;
+  color: #2d3748;
   transition: all 0.2s;
 }
 
 .context-menu-item:hover {
-  background-color: #475569;
-  color: #8b5cf6;
+  background-color: #f8fafc;
+  color: #3498db;
 }
 
 .context-menu-item .el-icon {
@@ -3555,7 +4712,7 @@ onUnmounted(() => {
 
 .config-hint {
   font-size: 12px;
-  color: #94a3b8;
+  color: #718096;
   margin-top: 4px;
   line-height: 1.4;
 }
@@ -3564,7 +4721,7 @@ onUnmounted(() => {
   flex: 1;
 }
 
-/* 折叠面板深色主题样式 */
+/* 折叠面板浅色主题样式 */
 .workflow-editor :deep(.el-collapse) {
   border: none;
   background: transparent;
@@ -3576,24 +4733,25 @@ onUnmounted(() => {
 }
 
 .workflow-editor :deep(.el-collapse-item__header) {
-  background: #475569;
-  border: 1px solid #64748b;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
-  color: #e2e8f0;
-  font-weight: 500;
+  color: #1a202c;
+  font-weight: 600;
   padding: 12px 16px;
   margin-bottom: 8px;
   transition: all 0.3s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .workflow-editor :deep(.el-collapse-item__header:hover) {
-  background: #5a6b7d;
-  border-color: #8b5cf6;
+  background: #f8fafc;
+  border-color: #cbd5e0;
 }
 
 .workflow-editor :deep(.el-collapse-item__header.is-active) {
-  background: #5a6b7d;
-  border-color: #8b5cf6;
+  background: #f8fafc;
+  border-color: #3498db;
   margin-bottom: 0;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
@@ -3605,17 +4763,17 @@ onUnmounted(() => {
 }
 
 .workflow-editor :deep(.el-collapse-item__content) {
-  background: #3e4c5a;
-  border: 1px solid #8b5cf6;
+  background: #ffffff;
+  border: 1px solid #3498db;
   border-top: none;
   border-bottom-left-radius: 8px;
   border-bottom-right-radius: 8px;
   padding: 16px;
-  color: #e2e8f0;
+  color: #2d3748;
 }
 
 .workflow-editor :deep(.el-collapse-item__arrow) {
-  color: #e2e8f0;
+  color: #2d3748;
   font-weight: bold;
 }
 
@@ -3648,9 +4806,9 @@ onUnmounted(() => {
 }
 
 .zoom-info {
-  color: #64748b;
+  color: #718096;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   min-width: 40px;
   text-align: center;
 }

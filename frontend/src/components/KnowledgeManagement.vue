@@ -107,9 +107,26 @@
             <div class="detail-title">
               <h3>{{ selectedKb.name }}</h3>
               <div class="detail-actions">
+                <div class="upload-options" style="display:flex;align-items:center;gap:12px;margin-right:8px;">
+                  <el-select v-model="uploadOptions.chunk_strategy" placeholder="切片方式" size="small" style="width:140px">
+                    <el-option label="递归 (recursive)" value="recursive" />
+                    <el-option label="字符 (character)" value="character" />
+                    <el-option label="分词 (token)" value="token" />
+                    <el-option label="语义 (semantic)" value="semantic" />
+                  </el-select>
+
+                  <el-tooltip content="切片大小（字符）" placement="top">
+                    <el-input-number v-model="uploadOptions.chunk_size" :min="100" :max="5000" :step="50" size="small" />
+                  </el-tooltip>
+
+                  <el-tooltip content="重叠（字符）" placement="top">
+                    <el-input-number v-model="uploadOptions.chunk_overlap" :min="0" :max="1000" :step="10" size="small" />
+                  </el-tooltip>
+                </div>
                 <el-upload
                   ref="uploadRef"
                   :action="uploadUrl"
+                  :data="uploadData"
                   :headers="uploadHeaders"
                   :before-upload="beforeUpload"
                   :on-success="onUploadSuccess"
@@ -141,8 +158,8 @@
               <p class="detail-description">{{ selectedKb.description || '暂无描述' }}</p>
               <div class="detail-meta">
                 <el-tag>{{ selectedKb.embedding_model }}</el-tag>
-                <span>分块大小: {{ selectedKb.chunk_size }}</span>
-                <span>重叠大小: {{ selectedKb.chunk_overlap }}</span>
+                <span>分块大小: {{ uploadOptions.chunk_size }}</span>
+                <span>重叠大小: {{ uploadOptions.chunk_overlap }}</span>
                 <span>创建时间: {{ formatTime(selectedKb.created_at) }}</span>
               </div>
             </div>
@@ -298,7 +315,13 @@
     </el-dialog>
     
     <!-- 文档详情查看对话框 -->
-    <el-dialog v-model="documentDetailVisible" title="文档详情" width="80%" top="5vh">
+    <el-dialog
+      v-model="documentDetailVisible"
+      title="文档详情"
+      width="80%"
+      top="5vh"
+      modal-class="document-detail-dialog"
+    >
       <div v-if="currentDocument" class="document-detail">
         <!-- 文档基本信息 -->
         <div class="document-info">
@@ -368,7 +391,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
@@ -433,6 +456,28 @@ const uploadUrl = computed(() => {
 const uploadHeaders = computed(() => ({
   'Authorization': `Bearer ${localStorage.getItem('access_token') || ''}`,
 }))
+
+// 上传选项（可由用户选择）
+const uploadOptions = ref({
+  chunk_strategy: 'recursive',
+  chunk_size: 1000,
+  chunk_overlap: 200
+})
+
+const uploadData = computed(() => ({
+  chunk_strategy: uploadOptions.value.chunk_strategy,
+  chunk_size: uploadOptions.value.chunk_size,
+  chunk_overlap: uploadOptions.value.chunk_overlap
+}))
+
+// 当选择知识库变化时，使用知识库默认的切片配置初始化上传选项
+watch(selectedKb, (kb) => {
+  if (kb) {
+    uploadOptions.value.chunk_strategy = (kb.chunk_strategy as any) || 'recursive'
+    uploadOptions.value.chunk_size = kb.chunk_size || 1000
+    uploadOptions.value.chunk_overlap = kb.chunk_overlap || 200
+  }
+})
 
 // 计算属性
 const totalDocuments = computed(() => {
@@ -772,7 +817,11 @@ onMounted(async () => {
   width: 100%;
   display: flex;
   flex-direction: column;
-  background: #1e293b;
+  /* 明亮淡蓝背景，统一为聊天页风格 */
+  background:
+    radial-gradient(circle at 10% 0%, rgba(173, 216, 255, 0.35) 0, transparent 55%),
+    radial-gradient(circle at 90% 100%, rgba(144, 205, 244, 0.3) 0, transparent 55%),
+    linear-gradient(135deg, #edf5ff 0%, #f7fbff 45%, #e7f0ff 100%);
 }
 
 /* 顶部工具栏 */
@@ -781,13 +830,14 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: flex-start;
   padding: 20px;
-  background: #334155;
-  border-bottom: 1px solid #475569;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
 }
 
 .header-left h2 {
   margin: 0 0 8px 0;
-  color: #f1f5f9;
+  color: #2d3748;
   font-size: 24px;
   font-weight: 600;
 }
@@ -801,7 +851,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #94a3b8;
+  color: #718096;
   font-size: 14px;
 }
 
@@ -819,11 +869,12 @@ onMounted(async () => {
 
 /* 左侧知识库列表 */
 .knowledge-sidebar {
-  width: 350px;
-  background: #1e293b;
-  border-right: 1px solid #475569;
+  width: 340px;
+  background: #ffffff;
+  border-right: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
+  box-shadow: 6px 0 20px rgba(15, 23, 42, 0.06);
 }
 
 .sidebar-header {
@@ -831,26 +882,30 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid #475569;
+  border-bottom: 1px solid #e2e8f0;
   font-weight: 600;
-  color: #f1f5f9;
+  color: #1a202c;
+  background: #ffffff;
 }
 
 .knowledge-list {
   flex: 1;
   overflow-y: auto;
   padding: 8px;
+  background: #f8fafc;
 }
 
 .kb-item {
-  padding: 16px;
+  padding: 14px 16px;
   margin-bottom: 8px;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
-  transition: all 0.3s ease;
-  border: 1px solid transparent;
+  transition: all 0.25s ease;
+  border: 1px solid #e2e8f0;
   position: relative;
   overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
 }
 
 .kb-item::before {
@@ -860,7 +915,7 @@ onMounted(async () => {
   left: -100%;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(99, 102, 241, 0.1), transparent);
+  background: linear-gradient(90deg, transparent, rgba(52, 152, 219, 0.12), transparent);
   transition: left 0.5s ease;
 }
 
@@ -869,16 +924,15 @@ onMounted(async () => {
 }
 
 .kb-item:hover {
-  background: #334155;
-  border-color: #475569;
+  border-color: #3498db;
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
+  box-shadow: 0 6px 18px rgba(52, 152, 219, 0.18);
 }
 
 .kb-item.active {
-  background: rgba(99, 102, 241, 0.1);
-  border-color: #6366f1;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.2);
+  background: linear-gradient(135deg, #e2f2fc 0%, #ffffff 100%);
+  border-color: #3498db;
+  box-shadow: 0 8px 24px rgba(52, 152, 219, 0.28);
 }
 
 .kb-item-header {
@@ -890,12 +944,12 @@ onMounted(async () => {
 
 .kb-name {
   font-weight: 600;
-  color: #f1f5f9;
+  color: #1a202c;
   font-size: 14px;
 }
 
 .kb-description {
-  color: #94a3b8;
+  color: #718096;
   font-size: 12px;
   line-height: 1.4;
   margin-bottom: 8px;
@@ -926,7 +980,9 @@ onMounted(async () => {
 /* 右侧详情区域 */
 .knowledge-detail {
   flex: 1;
-  background: #1e293b;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(189, 213, 255, 0.25) 0, transparent 60%),
+    linear-gradient(180deg, #f5f8ff 0%, #ffffff 40%, #edf5ff 100%);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -950,7 +1006,8 @@ onMounted(async () => {
 
 .detail-header {
   padding: 20px;
-  border-bottom: 1px solid #475569;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
 }
 
 .detail-title {
@@ -962,9 +1019,9 @@ onMounted(async () => {
 
 .detail-title h3 {
   margin: 0;
-  color: #f1f5f9;
+  color: #1a202c;
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .detail-actions {
@@ -973,8 +1030,10 @@ onMounted(async () => {
   align-items: center;
 }
 
+/* tooltip used for upload option hints; no extra label styles needed */
+
 .detail-description {
-  color: #94a3b8;
+  color: #4a5568;
   margin: 0 0 12px 0;
   line-height: 1.5;
 }
@@ -1000,14 +1059,16 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid #475569;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
 }
 
 .section-header h4 {
   margin: 0;
-  color: #f1f5f9;
+  color: #1a202c;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 .section-actions {
@@ -1100,8 +1161,14 @@ onMounted(async () => {
   gap: 8px;
 }
 
+.file-info span {
+  color: #2d3748;
+  font-size: 14px;
+}
+
 .file-icon {
-  color: #409eff;
+  color: #3498db;
+  font-size: 16px;
 }
 
 .empty-documents {
@@ -1286,7 +1353,7 @@ onMounted(async () => {
   line-height: 1.5;
 }
 
-/* 文档详情弹窗样式 */
+/* 文档详情弹窗样式 - 浅色蓝白配色（与聊天欢迎页一致） */
 .document-detail {
   max-height: 70vh;
   overflow-y: auto;
@@ -1295,12 +1362,12 @@ onMounted(async () => {
 .document-info {
   margin-bottom: 24px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #475569;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .document-info h3 {
   margin: 0 0 12px 0;
-  color: #f1f5f9;
+  color: #1e3a8a;
   font-size: 18px;
   font-weight: 600;
 }
@@ -1311,7 +1378,7 @@ onMounted(async () => {
   flex-wrap: wrap;
   align-items: center;
   font-size: 14px;
-  color: #94a3b8;
+  color: #4a5568;
 }
 
 .document-chunks {
@@ -1327,7 +1394,7 @@ onMounted(async () => {
 
 .chunks-header h4 {
   margin: 0;
-  color: #f1f5f9;
+  color: #1e3a8a;
   font-size: 16px;
   font-weight: 600;
 }
@@ -1343,16 +1410,18 @@ onMounted(async () => {
 }
 
 .chunk-item {
-  border: 1px solid #475569;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
   margin-bottom: 12px;
   overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(30, 58, 138, 0.06);
 }
 
 .chunk-header {
-  background: #1e293b;
+  background: linear-gradient(135deg, #e8f5fd 0%, #f0f8ff 100%);
   padding: 12px 16px;
-  border-bottom: 1px solid #475569;
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1360,7 +1429,7 @@ onMounted(async () => {
 
 .chunk-index {
   font-weight: 600;
-  color: #f1f5f9;
+  color: #1e3a8a;
   font-size: 14px;
 }
 
@@ -1368,99 +1437,165 @@ onMounted(async () => {
   display: flex;
   gap: 12px;
   font-size: 12px;
-  color: #94a3b8;
+  color: #607d8b;
 }
 
 .chunk-content {
   padding: 16px;
-  background: #0f172a;
+  background: #ffffff;
   font-size: 14px;
   line-height: 1.6;
-  color: #e2e8f0;
+  color: #2d3748;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
-/* Element Plus 对话框深色主题样式 */
-:deep(.el-dialog) {
-  background-color: #1e293b !important;
-  border: 1px solid #475569 !important;
+/* 文档详情弹窗 - Element Plus 浅色主题（仅作用于 .document-detail-dialog） */
+:deep(.document-detail-dialog .el-dialog) {
+  background: linear-gradient(180deg, #f0f4f7 0%, #f8fbff 50%, #edf5ff 100%) !important;
+  border: 1px solid #e2e8f0 !important;
   border-radius: 12px !important;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4) !important;
+  box-shadow: 0 20px 40px rgba(30, 58, 138, 0.12) !important;
 }
 
-:deep(.el-dialog__header) {
-  background-color: #1e293b !important;
-  border-bottom: 1px solid #475569 !important;
+:deep(.document-detail-dialog .el-dialog__header) {
+  background: transparent !important;
+  border-bottom: 1px solid #e2e8f0 !important;
   padding: 20px 24px 16px !important;
 }
 
-:deep(.el-dialog__title) {
-  color: #f1f5f9 !important;
+:deep(.document-detail-dialog .el-dialog__title) {
+  color: #1e3a8a !important;
   font-size: 18px !important;
   font-weight: 600 !important;
 }
 
-:deep(.el-dialog__headerbtn) {
-  color: #94a3b8 !important;
+:deep(.document-detail-dialog .el-dialog__headerbtn) {
+  color: #4a5568 !important;
   font-size: 18px !important;
 }
 
-:deep(.el-dialog__headerbtn:hover) {
-  color: #f1f5f9 !important;
+:deep(.document-detail-dialog .el-dialog__headerbtn:hover) {
+  color: #1e3a8a !important;
 }
 
-:deep(.el-dialog__body) {
-  background-color: #1e293b !important;
-  color: #e2e8f0 !important;
+:deep(.document-detail-dialog .el-dialog__body) {
+  background: transparent !important;
+  color: #2d3748 !important;
   padding: 24px !important;
 }
 
-:deep(.el-dialog__footer) {
-  background-color: #1e293b !important;
-  border-top: 1px solid #475569 !important;
+:deep(.document-detail-dialog .el-dialog__footer) {
+  background: transparent !important;
+  border-top: 1px solid #e2e8f0 !important;
   padding: 16px 24px 20px !important;
 }
 
-/* Element Plus 表单深色主题样式 */
+/* 文档详情弹窗内按钮 - 蓝色主按钮 */
+:deep(.document-detail-dialog .el-button--primary) {
+  background: linear-gradient(135deg, #2962ff 0%, #42a5f5 100%) !important;
+  border: none !important;
+  color: #ffffff !important;
+}
+
+:deep(.document-detail-dialog .el-button--primary:hover) {
+  background: linear-gradient(135deg, #1e53e5 0%, #3498db 100%) !important;
+  color: #ffffff !important;
+}
+
+:deep(.document-detail-dialog .el-button:not(.el-button--primary)) {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #4a5568 !important;
+}
+
+:deep(.document-detail-dialog .el-button:not(.el-button--primary):hover) {
+  border-color: #a7d9ff !important;
+  color: #1e3a8a !important;
+}
+
+/* 文档详情弹窗内 el-tag 浅蓝 */
+:deep(.document-detail-dialog .el-tag) {
+  background: #e8f5fd !important;
+  border-color: #a7d9ff !important;
+  color: #1e3a8a !important;
+}
+
+/* 文档详情弹窗内 el-empty 空状态 */
+:deep(.document-detail-dialog .el-empty__description) {
+  color: #607d8b !important;
+}
+
+/* Element Plus 表单浅色主题样式 */
 :deep(.el-form-item__label) {
-  color: #f1f5f9 !important;
+  color: #1a202c !important;
+  font-weight: 600 !important;
 }
 
 :deep(.el-input__wrapper) {
-  background-color: #0f172a !important;
-  border: 1px solid #475569 !important;
-  border-radius: 6px !important;
-  box-shadow: none !important;
+  background-color: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
 }
 
 :deep(.el-input__wrapper:hover) {
-  border-color: #6366f1 !important;
+  border-color: #cbd5e0 !important;
 }
 
 :deep(.el-input__wrapper.is-focus) {
-  border-color: #6366f1 !important;
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2) !important;
+  border-color: #3498db !important;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.1) !important;
 }
 
 :deep(.el-input__inner) {
-  color: #e2e8f0 !important;
+  color: #2d3748 !important;
   background-color: transparent !important;
+  font-size: 14px !important;
 }
 
 :deep(.el-input__inner::placeholder) {
-  color: #94a3b8 !important;
+  color: #718096 !important;
+  opacity: 1 !important;
+}
+
+/* 输入框图标颜色 */
+:deep(.el-input__prefix) {
+  color: #718096 !important;
+}
+
+:deep(.el-input__prefix .el-icon) {
+  color: #718096 !important;
+}
+
+:deep(.el-input__wrapper.is-focus .el-input__prefix) {
+  color: #3498db !important;
+}
+
+:deep(.el-input__wrapper.is-focus .el-input__prefix .el-icon) {
+  color: #3498db !important;
 }
 
 :deep(.el-textarea__inner) {
-  background-color: #0f172a !important;
-  border: 1px solid #475569 !important;
-  color: #e2e8f0 !important;
-  border-radius: 6px !important;
+  background-color: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #2d3748 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
 }
 
 :deep(.el-textarea__inner:hover) {
-  border-color: #6366f1 !important;
+  border-color: #cbd5e0 !important;
+}
+
+:deep(.el-textarea__inner:focus) {
+  border-color: #3498db !important;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.1) !important;
+}
+
+:deep(.el-textarea__inner::placeholder) {
+  color: #718096 !important;
+  opacity: 1 !important;
 }
 
 :deep(.el-textarea__inner:focus) {
@@ -1527,59 +1662,79 @@ onMounted(async () => {
   color: #e2e8f0 !important;
 }
 
-/* Element Plus 表格深色主题样式 */
+/* Element Plus 表格浅色主题样式 */
 :deep(.el-table) {
-  background-color: #1e293b !important;
-  border: 1px solid #475569 !important;
+  background-color: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
   border-radius: 8px !important;
   overflow: hidden !important;
 }
 
 :deep(.el-table__header-wrapper) {
-  background-color: #0f172a !important;
+  background-color: #f8fafc !important;
 }
 
 :deep(.el-table__header) {
-  background-color: #0f172a !important;
+  background-color: #f8fafc !important;
 }
 
 :deep(.el-table th) {
-  background-color: #0f172a !important;
-  border-bottom: 1px solid #475569 !important;
-  color: #f1f5f9 !important;
-  font-weight: 600 !important;
+  background-color: #f8fafc !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  color: #1a202c !important;
+  font-weight: 700 !important;
 }
 
 :deep(.el-table th.el-table__cell) {
-  background-color: #0f172a !important;
-  border-bottom: 1px solid #475569 !important;
+  background-color: #f8fafc !important;
+  border-bottom: 1px solid #e2e8f0 !important;
 }
 
 :deep(.el-table td) {
-  background-color: #1e293b !important;
-  border-bottom: 1px solid #334155 !important;
-  color: #e2e8f0 !important;
+  background-color: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  color: #2d3748 !important;
 }
 
 :deep(.el-table td.el-table__cell) {
-  background-color: #1e293b !important;
-  border-bottom: 1px solid #334155 !important;
+  background-color: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
 }
 
 :deep(.el-table__row:hover > td) {
-  background-color: #334155 !important;
+  background-color: #f8fafc !important;
 }
 
 :deep(.el-table__body tr:hover > td) {
-  background-color: #334155 !important;
+  background-color: #f8fafc !important;
 }
 
 :deep(.el-table__empty-block) {
-  background-color: #1e293b !important;
+  background-color: #ffffff !important;
 }
 
 :deep(.el-table__empty-text) {
-  color: #94a3b8 !important;
+  color: #718096 !important;
+}
+
+/* 表格滚动条样式 */
+:deep(.el-table__body-wrapper)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+:deep(.el-table__body-wrapper)::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 3px;
+}
+
+:deep(.el-table__body-wrapper)::-webkit-scrollbar-thumb {
+  background: #cbd5e0;
+  border-radius: 3px;
+}
+
+:deep(.el-table__body-wrapper)::-webkit-scrollbar-thumb:hover {
+  background: #a0aec0;
 }
 
 /* 表格内按钮样式优化 */
@@ -1595,9 +1750,17 @@ onMounted(async () => {
   padding: 4px 8px !important;
 }
 
+:deep(.el-table .el-button.is-text) {
+  color: #718096 !important;
+}
+
 :deep(.el-table .el-button.is-text:not(.is-disabled):hover) {
-  background-color: rgba(99, 102, 241, 0.1) !important;
-  color: #6366f1 !important;
+  background-color: rgba(52, 152, 219, 0.08) !important;
+  color: #3498db !important;
+}
+
+:deep(.el-table .el-button--danger.is-text:not(.is-disabled)) {
+  color: #ef4444 !important;
 }
 
 :deep(.el-table .el-button--danger.is-text:not(.is-disabled):hover) {
@@ -1605,35 +1768,36 @@ onMounted(async () => {
   color: #ef4444 !important;
 }
 
-/* Element Plus 标签深色主题样式 */
+/* Element Plus 标签浅色主题样式 */
 :deep(.el-tag) {
   border-radius: 4px !important;
   font-size: 11px !important;
   padding: 2px 6px !important;
+  font-weight: 500 !important;
 }
 
 :deep(.el-tag--success) {
-  background-color: rgba(34, 197, 94, 0.1) !important;
-  border-color: #22c55e !important;
-  color: #22c55e !important;
+  background-color: #d1fae5 !important;
+  border-color: #10b981 !important;
+  color: #065f46 !important;
 }
 
 :deep(.el-tag--warning) {
-  background-color: rgba(245, 158, 11, 0.1) !important;
+  background-color: #fef3c7 !important;
   border-color: #f59e0b !important;
-  color: #f59e0b !important;
+  color: #92400e !important;
 }
 
 :deep(.el-tag--danger) {
-  background-color: rgba(239, 68, 68, 0.1) !important;
+  background-color: #fee2e2 !important;
   border-color: #ef4444 !important;
-  color: #ef4444 !important;
+  color: #991b1b !important;
 }
 
 :deep(.el-tag--info) {
-  background-color: rgba(148, 163, 184, 0.1) !important;
-  border-color: #94a3b8 !important;
-  color: #94a3b8 !important;
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e0 !important;
+  color: #4a5568 !important;
 }
 
 /* Element Plus 空状态深色主题样式 */

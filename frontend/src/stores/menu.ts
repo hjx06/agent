@@ -60,13 +60,83 @@ export const useMenuStore = defineStore('menu', () => {
         key: 'workflow',
         label: '工作流编排',
         icon: 'Connection',
-        route: '/workflow'
+        route: '/workflow',
+        expandable: true,
+        children: [
+          {
+            key: 'workflow-list',
+            label: '工作流列表',
+            icon: 'List',
+            route: '/workflow/list'
+          },
+          // 可视化编排已移除
+        ]
       },
       {
         key: 'agent',
         label: '智能体管理',
         icon: 'Cpu',
-        route: '/agent'
+        route: '/agent',
+        expandable: true,
+        children: [
+          {
+            key: 'agent-basic',
+            label: '基础管理',
+            icon: 'Setting',
+            route: '/agent'
+          },
+          {
+            key: 'agent-enhanced',
+            label: '编排平台',
+            icon: 'Platform',
+            route: '/agent-enhanced'
+          }
+        ]
+      },
+      {
+        key: 'plugins',
+        label: '插件管理',
+        icon: 'Opportunity',
+        route: '/plugins',
+        expandable: true,
+        children: [
+          {
+            key: 'plugins-list',
+            label: '插件列表',
+            icon: 'List',
+            route: '/plugins'
+          },
+          {
+            key: 'plugin-builder',
+            label: '插件构建',
+            icon: 'Edit',
+            route: '/plugin-builder'
+          },
+          {
+            key: 'mcp-market',
+            label: 'MCP工具市场',
+            icon: 'Shop',
+            route: '/mcp-market'
+          }
+        ]
+      },
+      {
+        key: 'prompts',
+        label: '提示词管理',
+        icon: 'Document',
+        route: '/prompts'
+      },
+      {
+        key: 'templates',
+        label: '模板中心',
+        icon: 'Files',
+        route: '/templates'
+      },
+      {
+        key: 'evaluation',
+        label: '评测中心',
+        icon: 'DataLine',
+        route: '/evaluation'
       }
     ]
     

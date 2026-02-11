@@ -90,3 +90,112 @@ class Document(BaseModel):
     def is_office_file(self):
         """Check if document is an Office file."""
         return self.file_type.lower() in ['.docx', '.xlsx', '.pptx']
+
+
+class KnowledgeChunk(BaseModel):
+    """Knowledge chunk model for RAG.
+    
+    存储文档分块后的内容和向量嵌入信息。
+    """
+    
+    __tablename__ = "knowledge_chunks"
+    
+    # 关联信息
+    knowledge_base_id = Column(Integer, nullable=False, index=True)
+    document_id = Column(Integer, nullable=False, index=True)
+    
+    # 分块内容
+    content = Column(Text, nullable=False)
+    content_hash = Column(String(64), nullable=False, index=True)  # SHA-256 hash
+    
+    # 分块元数据
+    chunk_index = Column(Integer, nullable=False)  # 分块序号
+    chunk_size = Column(Integer, nullable=False)  # 字符数
+    start_position = Column(Integer, nullable=True)  # 在原文中的起始位置
+    end_position = Column(Integer, nullable=True)  # 在原文中的结束位置
+    
+    # 分块策略信息
+    chunk_strategy = Column(String(50), nullable=True)  # recursive, character, token, semantic
+    overlap = Column(Integer, default=0)  # 重叠字符数
+    
+    # 嵌入向量信息
+    embedding_model = Column(String(100), nullable=True)
+    embedding_dimension = Column(Integer, nullable=True)
+    vector_id = Column(String(100), nullable=True, index=True)  # 向量数据库中的 ID
+    
+    # 元数据
+    chunk_metadata = Column(JSON, nullable=True)  # 额外的分块元数据
+    
+    # 状态
+    is_active = Column(Boolean, default=True, nullable=False)
+    
+    def __repr__(self):
+        return f"<KnowledgeChunk(id={self.id}, doc_id={self.document_id}, index={self.chunk_index})>"
+    
+    def to_dict(self):
+        """转换为字典"""
+        return {
+            "id": self.id,
+            "knowledge_base_id": self.knowledge_base_id,
+            "document_id": self.document_id,
+            "content": self.content,
+            "chunk_index": self.chunk_index,
+            "chunk_size": self.chunk_size,
+            "chunk_strategy": self.chunk_strategy,
+            "vector_id": self.vector_id,
+            "is_active": self.is_active,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class ConversationStarter(BaseModel):
+    """Conversation starter configuration model.
+    
+    存储 Agent 的开场白和推荐问题配置。
+    """
+    
+    __tablename__ = "conversation_starters"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    # 关联 Agent
+    agent_config_id = Column(Integer, nullable=False, index=True, unique=True)
+    
+    # 开场白配置
+    opening_message = Column(Text, nullable=True)
+    opening_style = Column(String(50), default="friendly")  # friendly, professional, casual, formal
+    
+    # 推荐问题
+    suggested_questions = Column(JSON, nullable=True)  # List[Dict]
+    
+    # 上下文变量（用于动态生成）
+    context_variables = Column(JSON, nullable=True)  # Dict[str, Any]
+    
+    # 场景标签
+    scene_tags = Column(JSON, nullable=True)  # List[str]
+    
+    # 智能生成设置
+    auto_generate = Column(Boolean, default=False)
+    generation_prompt = Column(Text, nullable=True)
+    
+    # 状态
+    is_active = Column(Boolean, default=True, nullable=False)
+    
+    def __repr__(self):
+        return f"<ConversationStarter(id={self.id}, agent_id={self.agent_config_id})>"
+    
+    def to_dict(self):
+        """转换为字典"""
+        return {
+            "id": self.id,
+            "agent_config_id": self.agent_config_id,
+            "opening_message": self.opening_message,
+            "opening_style": self.opening_style,
+            "suggested_questions": self.suggested_questions or [],
+            "context_variables": self.context_variables or {},
+            "scene_tags": self.scene_tags or [],
+            "auto_generate": self.auto_generate,
+            "generation_prompt": self.generation_prompt,
+            "is_active": self.is_active,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }

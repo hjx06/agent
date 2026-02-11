@@ -32,6 +32,7 @@ export interface Workflow {
   description?: string
   version: string
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+  api_enabled?: boolean
   definition: WorkflowDefinition
   created_at: string
   updated_at: string
@@ -162,5 +163,19 @@ export const workflowApi = {
   // 停止执行
   stopExecution(executionId: number) {
     return api.post(`/workflows/executions/${executionId}/stop`)
+  },
+
+  // 创建/获取工作流 API Key
+  getWorkflowApiKey(workflowId: number) {
+    return api.post<{ workflow_id: number; api_key: string; api_enabled: boolean; public_execute_url: string }>(
+      `/workflows/${workflowId}/api-key`
+    )
+  },
+
+  // 轮换工作流 API Key
+  rotateWorkflowApiKey(workflowId: number) {
+    return api.post<{ workflow_id: number; api_key: string; api_enabled: boolean; public_execute_url: string }>(
+      `/workflows/${workflowId}/api-key/rotate`
+    )
   }
 }

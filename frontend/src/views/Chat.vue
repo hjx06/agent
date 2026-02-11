@@ -104,6 +104,65 @@
       <div class="chat-area" :class="{ 'with-agent-panel': currentMode === 'agent' }">
         <!-- 消息列表 -->
         <div class="messages-container" ref="messagesContainer">
+          <!-- 物流行业半透明装饰元素 -->
+          <div class="logistics-hero" aria-hidden="true">
+            <svg viewBox="0 0 360 160" class="logistics-hero-svg">
+              <defs>
+                <!-- 柔和天空蓝车身 -->
+                <linearGradient id="truckBodySoft" x1="60" y1="40" x2="240" y2="110" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="#e0f2ff" />
+                  <stop offset="1" stop-color="#b9e6ff" />
+                </linearGradient>
+                <!-- 车头加一点深蓝 -->
+                <linearGradient id="truckCabSoft" x1="220" y1="55" x2="290" y2="110" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="#4f8dfb" />
+                  <stop offset="1" stop-color="#2563eb" />
+                </linearGradient>
+                <!-- 轨迹线 -->
+                <linearGradient id="routeLine" x1="40" y1="30" x2="320" y2="30" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="rgba(148,163,184,0.0)" />
+                  <stop offset="0.2" stop-color="rgba(148,163,184,0.55)" />
+                  <stop offset="0.9" stop-color="rgba(148,163,184,0.0)" />
+                </linearGradient>
+              </defs>
+
+              <!-- 背景圆形光晕 -->
+              <circle cx="180" cy="80" r="80" fill="#e0f2ff" opacity="0.5" />
+              <circle cx="180" cy="80" r="60" fill="#f5fbff" opacity="0.9" />
+
+              <!-- 物流路线 -->
+              <path d="M50 30 C120 20 230 20 310 30" stroke="url(#routeLine)" stroke-width="3" fill="none" stroke-linecap="round" />
+              <circle cx="80" cy="28" r="4" fill="#60a5fa" opacity="0.9" />
+              <circle cx="260" cy="26" r="4" fill="#4f46e5" opacity="0.9" />
+
+              <!-- 车身 -->
+              <rect x="80" y="60" rx="14" ry="14" width="150" height="50" fill="url(#truckBodySoft)" stroke="rgba(148,163,184,0.55)" stroke-width="1.2" />
+              <!-- 车身上分隔线，表现货箱 -->
+              <path d="M110 60 V110" stroke="rgba(148,163,184,0.4)" stroke-width="1" />
+              <path d="M140 60 V110" stroke="rgba(148,163,184,0.3)" stroke-width="1" />
+              <path d="M170 60 V110" stroke="rgba(148,163,184,0.25)" stroke-width="1" />
+
+              <!-- 车头块 -->
+              <path d="M230 70 H280 a10 10 0 0 1 10 10 V105 H230 Z" fill="url(#truckCabSoft)" stroke="rgba(30,64,175,0.65)" stroke-width="1.2" />
+
+              <!-- 车窗 -->
+              <rect x="242" y="75" rx="5" ry="5" width="30" height="16" fill="#e6f4ff" opacity="0.95" />
+              <path d="M242 83 H272" stroke="rgba(148,163,184,0.4)" stroke-width="1" />
+
+              <!-- 轮子 -->
+              <g opacity="0.9">
+                <circle cx="120" cy="112" r="12" fill="#1f2937" />
+                <circle cx="190" cy="112" r="12" fill="#1f2937" />
+                <circle cx="250" cy="112" r="12" fill="#1f2937" />
+                <circle cx="120" cy="112" r="5" fill="#e5e7eb" />
+                <circle cx="190" cy="112" r="5" fill="#e5e7eb" />
+                <circle cx="250" cy="112" r="5" fill="#e5e7eb" />
+              </g>
+
+              <!-- 地面投影 -->
+              <ellipse cx="185" cy="124" rx="90" ry="10" fill="#cbd5f5" opacity="0.35" />
+            </svg>
+          </div>
           <!-- 欢迎消息 -->
           <div v-if="messages.length === 0" class="welcome-message">
             <div class="welcome-content">
@@ -691,16 +750,21 @@ const formatConversationTime = (timeStr: string) => {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: #0f172a;
-  color: #e2e8f0;
+  /* 明亮通透：整体淡蓝雾化渐变，更接近示例2 */
+  background:
+    radial-gradient(circle at 10% 0%, rgba(173, 216, 255, 0.45) 0, transparent 55%),
+    radial-gradient(circle at 90% 100%, rgba(144, 205, 244, 0.4) 0, transparent 55%),
+    linear-gradient(135deg, #edf5ff 0%, #f7fbff 45%, #e7f0ff 100%);
+  color: #2d3748;
   flex: 1;
   min-height: 0;
 }
 
 /* 模式选择器样式 */
 .mode-selector {
-  background: rgba(30, 41, 59, 0.7);
-  border-bottom: 1px solid #334155;
+  /* 顶部导航栏：白色+底部分割线 */
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
   padding: 12px 20px;
   display: flex;
   justify-content: space-between;
@@ -721,24 +785,25 @@ const formatConversationTime = (timeStr: string) => {
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.3s ease;
-  border: 1px solid #475569;
-  background: #1e293b;
-  color: #cbd5e1;
+  border: 1px solid #e2e8f0;
+  background: #f1f5f9;
+  color: #2d3748;
   font-size: 14px;
   font-weight: 500;
   position: relative;
 }
 
 .mode-tab:hover {
-  background: rgba(99, 102, 241, 0.1);
-  border-color: #6366f1;
-  color: #e2e8f0;
+  background: #e2f2fc;
+  border-color: #3498db;
+  color: #1d4ed8;
 }
 
 .mode-tab.active {
-  background: rgba(99, 102, 241, 0.2);
-  border-color: #6366f1;
-  color: #e2e8f0;
+  /* 选中态改为天空蓝 + 深蓝渐变，去掉橘色，更统一清爽 */
+  background: linear-gradient(135deg, #3498db 0%, #2563eb 50%, #4f46e5 100%);
+  border-color: #3498db;
+  color: #ffffff;
 }
 
 .mode-tab.active::after {
@@ -748,18 +813,19 @@ const formatConversationTime = (timeStr: string) => {
   left: 0;
   width: 100%;
   height: 3px;
-  background: #6366f1;
+  /* 底部高亮条同步为蓝色渐变 */
+  background: linear-gradient(90deg, #2563eb, #4f46e5);
   border-radius: 3px 3px 0 0;
 }
 
 .mode-tab.history-tab {
-  border: 1px solid #475569;
+  border: 1px solid #e2e8f0;
 }
 
 .mode-tab.history-tab.active {
-  background: rgba(99, 102, 241, 0.1);
-  color: #e2e8f0;
-  border-color: #6366f1;
+  background: rgba(52, 152, 219, 0.12);
+  color: #2563eb;
+  border-color: #3498db;
 }
 
 .mode-config {
@@ -788,7 +854,10 @@ const formatConversationTime = (timeStr: string) => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  background: #1e293b;
+  /* 中心区域：更明显的浅蓝-白渐变，减少纯白感 */
+  background:
+    radial-gradient(circle at 50% 0%, rgba(189, 213, 255, 0.35) 0, transparent 60%),
+    linear-gradient(180deg, #eff6ff 0%, #f9fbff 40%, #edf5ff 100%);
   margin: 0;
   width: 100%;
   min-width: 0;
@@ -808,7 +877,8 @@ const formatConversationTime = (timeStr: string) => {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  background: #1e293b;
+  background: transparent;
+  position: relative;
 }
 
 /* 欢迎消息样式 */
@@ -818,23 +888,44 @@ const formatConversationTime = (timeStr: string) => {
   align-items: center;
   height: 100%;
   text-align: center;
+  position: relative;
+  z-index: 1;
 }
 
 .welcome-content {
   max-width: 600px;
   padding: 40px;
+  position: relative;
+  z-index: 1;
+}
+
+/* 物流背景元素：放在中间，半透明不抢焦点 */
+.logistics-hero {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0.25;
+}
+
+.logistics-hero-svg {
+  max-width: 520px;
+  width: 60%;
+  filter: drop-shadow(0 18px 45px rgba(15, 23, 42, 0.18));
 }
 
 .welcome-content h3 {
   margin: 0 0 12px 0;
-  color: #e2e8f0;
+  color: #2d3748;
   font-size: 24px;
   font-weight: 600;
 }
 
 .welcome-content p {
   margin: 0 0 32px 0;
-  color: #94a3b8;
+  color: #718096;
   font-size: 16px;
   line-height: 1.6;
 }
@@ -845,7 +936,7 @@ const formatConversationTime = (timeStr: string) => {
 
 .quick-action-title {
   margin-bottom: 16px;
-  color: #e2e8f0;
+  color: #2d3748;
   font-size: 16px;
   font-weight: 600;
 }
@@ -889,13 +980,14 @@ const formatConversationTime = (timeStr: string) => {
 }
 
 .message-text {
-  background: #334155;
+  background: #ffffff;
   padding: 15px 20px;
   border-radius: 12px;
-  color: #e2e8f0;
+  color: #2d3748;
   line-height: 1.5;
   word-wrap: break-word;
   border-top-left-radius: 5px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
 }
 
 /* Markdown样式 */
@@ -929,8 +1021,8 @@ const formatConversationTime = (timeStr: string) => {
 }
 
 .message-text pre {
-  background: #0f172a;
-  border: 1px solid #475569;
+  background: #f6f8fa;
+  border: 1px solid #e2e8f0;
   border-radius: 6px;
   padding: 12px;
   margin: 12px 0;
@@ -938,17 +1030,17 @@ const formatConversationTime = (timeStr: string) => {
   font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
   font-size: 14px;
   line-height: 1.4;
-  color: #e2e8f0;
+  color: #2d3748;
 }
 
 .message-text code {
-  background: #0f172a;
-  border: 1px solid #475569;
+  background: #edf2f7;
+  border: 1px solid #e2e8f0;
   border-radius: 3px;
   padding: 2px 4px;
   font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
   font-size: 0.9em;
-  color: #e2e8f0;
+  color: #2d3748;
 }
 
 .message-text pre code {
@@ -993,7 +1085,7 @@ const formatConversationTime = (timeStr: string) => {
 }
 
 .message.user .message-text {
-  background: #6366f1;
+  background: #3498db;
   color: white;
   border-top-right-radius: 5px;
   border-top-left-radius: 12px;
@@ -1017,10 +1109,10 @@ const formatConversationTime = (timeStr: string) => {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  background: #e6f7ff;
-  border: 1px solid #91d5ff;
+  background: #e6f6ff;
+  border: 1px solid #bde3ff;
   border-radius: 8px;
-  color: #1890ff;
+  color: #2563eb;
   font-size: 14px;
   margin-bottom: 8px;
 }
@@ -1040,7 +1132,7 @@ const formatConversationTime = (timeStr: string) => {
   align-items: center;
   gap: 4px;
   padding: 15px 20px;
-  background: #334155;
+  background: #edf2f7;
   border-radius: 12px;
   border-top-left-radius: 5px;
 }
@@ -1049,7 +1141,7 @@ const formatConversationTime = (timeStr: string) => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #94a3b8;
+  background: #a0aec0;
   animation: typing 1.4s infinite ease-in-out;
 }
 
@@ -1140,9 +1232,10 @@ const formatConversationTime = (timeStr: string) => {
 
 /* 输入区域样式 */
 .input-area {
-  border-top: 1px solid #334155;
+  border-top: 1px solid #e2e8f0;
   padding: 20px 30px;
-  background: rgba(30, 41, 59, 0.7);
+  /* 底部区域：略暖的浅灰蓝渐变，避免纯白生硬 */
+  background: linear-gradient(180deg, #f4f7fb 0%, #f8fafc 40%, #f2f5fb 100%);
   flex-shrink: 0;
 }
 
@@ -1160,32 +1253,44 @@ const formatConversationTime = (timeStr: string) => {
 
 .input-tips {
   font-size: 12px;
-  color: #94a3b8;
+  color: #718096;
 }
 
-/* 自定义按钮样式 */
+/* 输入框：略暖、带一点内阴影感，贴近参考图 */
+.input-area :deep(.el-textarea__inner) {
+  background-color: #fdf9f4 !important; /* 很浅的暖米色 */
+  border: 1px solid #e0e7ff !important;
+  color: #2d3748 !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4), 0 4px 12px rgba(148, 163, 184, 0.25) !important;
+}
+
+.input-area :deep(.el-textarea__inner::placeholder) {
+  color: rgba(107, 114, 128, 0.9) !important;
+}
+
+/* 自定义按钮样式：主色为天空蓝，hover 带暖橙高亮 */
 :deep(.el-button--primary) {
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  background: linear-gradient(135deg, #3498db 0%, #2563eb 100%);
   border: none;
   border-radius: 8px;
   font-weight: 500;
   transition: all 0.3s ease;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 2px 8px rgba(52, 152, 219, 0.3);
 }
 
 :deep(.el-button--primary:hover) {
-  background: linear-gradient(135deg, #5855eb 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, #3498db 0%, #f39c12 100%);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+  box-shadow: 0 4px 12px rgba(52, 152, 219, 0.4);
 }
 
 :deep(.el-button--primary:active) {
   transform: translateY(0);
-  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 2px 6px rgba(52, 152, 219, 0.3);
 }
 
 :deep(.el-button--primary.is-loading) {
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  background: linear-gradient(135deg, #3498db 0%, #2563eb 100%);
 }
 
 /* 新对话按钮特殊样式 */
@@ -1291,34 +1396,34 @@ const formatConversationTime = (timeStr: string) => {
 
 /* 快速开始按钮特殊样式优化 */
 .quick-buttons :deep(.el-button--primary.is-plain) {
-  background: rgba(99, 102, 241, 0.08) !important;
-  border: 1px solid rgba(99, 102, 241, 0.25) !important;
-  color: #8b5cf6 !important;
+  /* 按钮采用柔和的蓝色渐变，与主题一致 */
+  background: linear-gradient(135deg, #3498db 0%, #2980b9 60%, #1f6391 100%) !important;
+  border: none !important;
+  color: #ffffff !important;
   border-radius: 20px !important;
   padding: 8px 16px !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
-  box-shadow: 0 1px 3px rgba(99, 102, 241, 0.1) !important;
+  box-shadow: 0 3px 10px rgba(52, 152, 219, 0.25) !important;
   backdrop-filter: blur(8px) !important;
 }
 
 .quick-buttons :deep(.el-button--primary.is-plain:hover) {
-  background: rgba(99, 102, 241, 0.15) !important;
-  border-color: rgba(139, 92, 246, 0.4) !important;
-  color: #a855f7 !important;
+  background: linear-gradient(135deg, #2980b9 0%, #1f6391 60%, #1a5276 100%) !important;
+  color: #ffffff !important;
   transform: translateY(-2px) scale(1.02) !important;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25), 0 2px 6px rgba(139, 92, 246, 0.15) !important;
+  box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3), 0 2px 6px rgba(41, 128, 185, 0.2) !important;
 }
 
 .quick-buttons :deep(.el-button--primary.is-plain:active) {
   transform: translateY(-1px) scale(1.01) !important;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.2) !important;
+  box-shadow: 0 2px 8px rgba(52, 152, 219, 0.25) !important;
 }
 
 .quick-buttons :deep(.el-button--primary.is-plain:focus) {
   outline: none !important;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12) !important;
+  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15) !important;
 }
 
 /* 快速按钮容器优化 */
@@ -1363,7 +1468,7 @@ const formatConversationTime = (timeStr: string) => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.4);
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -1372,45 +1477,110 @@ const formatConversationTime = (timeStr: string) => {
 }
 
 .history-content {
-  background: #1e293b;
+  background: #ffffff;
   border-radius: 16px;
   width: 500px;
   max-height: 70vh;
   overflow: hidden;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
-  border: 1px solid #334155;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+  border: 1px solid #e2e8f0;
 }
 
 .history-header {
   padding: 20px;
-  border-bottom: 1px solid #334155;
+  border-bottom: 1px solid #e2e8f0;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  background: #ffffff;
 }
 
 .history-header h3 {
   margin: 0;
   font-size: 18px;
-  color: #e2e8f0;
-  font-weight: 600;
+  color: #1a202c;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.history-header :deep(.el-button) {
+  color: #718096;
+}
+
+.history-header :deep(.el-button:hover) {
+  color: #3498db;
+  background: rgba(52, 152, 219, 0.08);
+}
+
+.history-search {
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.history-search :deep(.el-input__wrapper) {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.history-search :deep(.el-input__wrapper:hover) {
+  border-color: #cbd5e0;
+}
+
+.history-search :deep(.el-input__wrapper.is-focus) {
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.1);
+}
+
+.history-search :deep(.el-input__inner) {
+  color: #2d3748;
+}
+
+.history-search :deep(.el-input__inner::placeholder) {
+  color: #718096;
+  opacity: 1;
+}
+
+.history-search :deep(.el-icon) {
+  color: #718096;
 }
 
 .history-list {
   max-height: 50vh;
   overflow-y: auto;
   padding: 8px 0;
+  background: #ffffff;
+}
+
+.history-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.history-list::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 3px;
+}
+
+.history-list::-webkit-scrollbar-thumb {
+  background: #cbd5e0;
+  border-radius: 3px;
+}
+
+.history-list::-webkit-scrollbar-thumb:hover {
+  background: #a0aec0;
 }
 
 .history-item {
   padding: 12px 20px;
   cursor: pointer;
   transition: all 0.3s ease;
-  border-bottom: 1px solid #334155;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
 }
 
 .history-item:hover {
-  background: rgba(99, 102, 241, 0.1);
+  background: #f8fafc;
 }
 
 .history-item:last-child {
@@ -1418,7 +1588,8 @@ const formatConversationTime = (timeStr: string) => {
 }
 
 .history-item.active {
-  background: rgba(99, 102, 241, 0.2);
+  background: #e2f2fc;
+  border-left: 3px solid #3498db;
 }
 
 .conversation-info {
@@ -1429,8 +1600,9 @@ const formatConversationTime = (timeStr: string) => {
 
 .conversation-title {
   font-size: 14px;
-  color: #e2e8f0;
+  color: #2d3748;
   font-weight: 500;
+  line-height: 1.5;
 }
 
 .conversation-meta {
@@ -1438,15 +1610,16 @@ const formatConversationTime = (timeStr: string) => {
   justify-content: space-between;
   align-items: center;
   font-size: 12px;
-  color: #94a3b8;
+  color: #718096;
 }
 
 .conversation-time {
-  color: #6366f1;
+  color: #718096;
 }
 
 .conversation-count {
-  color: #67c23a;
+  color: #3498db;
+  font-weight: 500;
 }
 
 
@@ -1467,8 +1640,8 @@ const formatConversationTime = (timeStr: string) => {
 /* 右侧智能体思考流程面板样式 */
 .agent-panel {
   width: 400px;
-  background: #1e293b;
-  border-left: 1px solid #334155;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 50%, #e2e8f0 100%);
+  border-left: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -1476,25 +1649,28 @@ const formatConversationTime = (timeStr: string) => {
 }
 
 .agent-header {
-  padding: 16px;
-  border-bottom: 1px solid #334155;
-  background: #0f172a;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  background: rgba(255, 255, 255, 0.96);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .agent-header h3 {
   margin: 0;
   font-size: 16px;
-  font-weight: 600;
-  color: #e2e8f0;
+  font-weight: 700;
+  color: #1a202c;
+  letter-spacing: 0.01em;
 }
 
 .agent-content {
   flex: 1;
   overflow-y: auto;
   padding: 16px;
+  background: transparent;
 }
 
 .thinking-steps {
@@ -1504,23 +1680,24 @@ const formatConversationTime = (timeStr: string) => {
 }
 
 .thinking-step {
-  background: #334155;
-  border: 1px solid #475569;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 12px;
   padding: 16px;
   transition: all 0.3s ease;
   position: relative;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 .thinking-step:hover {
-  background: #3f4a5f;
-  border-color: #64748b;
+  background: #f8fafc;
+  border-color: #cbd5e0;
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
 
 .thinking-step.step-thinking {
-  border-left: 4px solid #3b82f6;
+  border-left: 4px solid #3498db;
 }
 
 .thinking-step.step-tool_end {
@@ -1540,8 +1717,9 @@ const formatConversationTime = (timeStr: string) => {
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  background: #475569;
+  background: #f1f5f9;
   border-radius: 6px;
+  border: 1px solid #e2e8f0;
 }
 
 .step-type-info .type-icon {
@@ -1550,24 +1728,24 @@ const formatConversationTime = (timeStr: string) => {
 
 .step-type-info .type-name {
   font-weight: 600;
-  color: #e2e8f0;
+  color: #2d3748;
   font-size: 13px;
 }
 
 .step-type-info .tool-info {
-  color: #fbbf24;
+  color: #f39c12;
   font-weight: 500;
   font-size: 13px;
 }
 
 .step-content {
-  color: #e2e8f0;
-  background: #1e293b;
+  color: #2d3748;
+  background: #f8fafc;
   padding: 10px;
   border-radius: 6px;
-  border-left: 3px solid #6366f1;
+  border-left: 3px solid #3498db;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.6;
   white-space: pre-wrap;
   word-wrap: break-word;
 }
@@ -1579,18 +1757,18 @@ const formatConversationTime = (timeStr: string) => {
 .output-label {
   font-size: 12px;
   font-weight: 600;
-  color: #fbbf24;
+  color: #f39c12;
   margin-bottom: 4px;
 }
 
 .output-content {
-  color: #6ee7b7;
-  background: #0f172a;
+  color: #2d3748;
+  background: #f1f5f9;
   padding: 8px 10px;
   border-radius: 6px;
   border-left: 3px solid #10b981;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.5;
   white-space: pre-wrap;
   word-wrap: break-word;
   font-family: 'Courier New', monospace;
@@ -1604,9 +1782,9 @@ const formatConversationTime = (timeStr: string) => {
   gap: 6px;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid #475569;
+  border-top: 1px solid #e2e8f0;
   font-size: 11px;
-  color: #94a3b8;
+  color: #718096;
 }
 
 .agent-empty {
@@ -1615,17 +1793,69 @@ const formatConversationTime = (timeStr: string) => {
   justify-content: center;
   align-items: center;
   height: 200px;
-  color: #6b7280;
+  color: #718096;
 }
 
 .empty-icon {
   font-size: 48px;
   margin-bottom: 12px;
+  color: #cbd5e0;
 }
 
 .empty-text {
   font-size: 14px;
+  color: #718096;
 }
 
+/* 智能体面板滚动条样式 */
+.agent-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.agent-content::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 3px;
+}
+
+.agent-content::-webkit-scrollbar-thumb {
+  background: #cbd5e0;
+  border-radius: 3px;
+}
+
+.agent-content::-webkit-scrollbar-thumb:hover {
+  background: #a0aec0;
+}
+
+/* 智能体面板中的el-tag样式 */
+.agent-header :deep(.el-tag) {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #4a5568;
+  font-weight: 500;
+}
+
+.agent-header :deep(.el-tag.el-tag--info) {
+  background: #f1f5f9;
+  border-color: #cbd5e0;
+  color: #4a5568;
+}
+
+.agent-header :deep(.el-tag.el-tag--success) {
+  background: #d1fae5;
+  border-color: #10b981;
+  color: #065f46;
+}
+
+.agent-header :deep(.el-tag.el-tag--warning) {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.agent-header :deep(.el-tag.el-tag--danger) {
+  background: #fee2e2;
+  border-color: #ef4444;
+  color: #991b1b;
+}
 
 </style>

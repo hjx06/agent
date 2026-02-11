@@ -10,6 +10,7 @@ from ..utils.schemas import ConversationCreate, ConversationUpdate
 from ..utils.exceptions import ConversationNotFoundError, DatabaseError
 from ..utils.logger import get_logger
 from ..core.context import UserContext
+from ..db.database import get_db_session
 
 logger = get_logger("conversation_service")
 
@@ -140,9 +141,32 @@ class ConversationService:
         limit: int = 100
     ) -> List[Message]:
         """Get messages from a conversation."""
-        return self.db.query(Message).filter(
-            Message.conversation_id == conversation_id
-        ).order_by(Message.created_at).offset(skip).limit(limit).all()
+        try:
+            return self.db.query(Message).filter(
+                Message.conversation_id == conversation_id
+            ).order_by(Message.created_at).offset(skip).limit(limit).all()
+        except Exception as e:
+            logger.error(f"Failed to query messages in current session: {e}", exc_info=True)
+            # Attempt rollback of the current session and try with a short-lived session
+            try:
+                self.db.rollback()
+            except Exception:
+                pass
+
+            try:
+                tmp_db = get_db_session()
+                try:
+                    return tmp_db.query(Message).filter(
+                        Message.conversation_id == conversation_id
+                    ).order_by(Message.created_at).offset(skip).limit(limit).all()
+                finally:
+                    try:
+                        tmp_db.close()
+                    except Exception:
+                        pass
+            except Exception:
+                logger.exception("Failed to fetch messages using temporary session")
+                raise
     
     def add_message(
         self, 
@@ -171,9 +195,37 @@ class ConversationService:
         message.set_audit_fields()
         
         self.db.add(message)
-        self.db.commit()
-        self.db.refresh(message)
-        return message
+        try:
+            self.db.commit()
+            self.db.refresh(message)
+            return message
+        except Exception as e:
+            # If the current session is in a failed transaction, rollback and
+            # attempt to write the message using a short-lived session to
+            # avoid InFailedSqlTransaction errors.
+            logger.error(f"Failed to commit message in current session: {e}", exc_info=True)
+            try:
+                self.db.rollback()
+            except Exception:
+                pass
+
+            try:
+                # Use a fresh session to persist the message as a best-effort
+                from ..db.database import get_db_session
+                tmp_db = get_db_session()
+                try:
+                    tmp_db.add(message)
+                    tmp_db.commit()
+                    tmp_db.refresh(message)
+                    return message
+                finally:
+                    try:
+                        tmp_db.close()
+                    except Exception:
+                        pass
+            except Exception as e2:
+                logger.exception(f"Failed to persist message using temp session: {e2}")
+                raise
     
     def get_conversation_history(
         self, 
@@ -181,9 +233,33 @@ class ConversationService:
         limit: int = 20
     ) -> List[Message]:
         """Get recent conversation history for context."""
-        return self.db.query(Message).filter(
-            Message.conversation_id == conversation_id
-        ).order_by(desc(Message.created_at)).limit(limit).all()[::-1]  # Reverse to get chronological order
+        try:
+            msgs = self.db.query(Message).filter(
+                Message.conversation_id == conversation_id
+            ).order_by(desc(Message.created_at)).limit(limit).all()
+            return msgs[::-1]
+        except Exception as e:
+            logger.error(f"Failed to query conversation history in current session: {e}", exc_info=True)
+            try:
+                self.db.rollback()
+            except Exception:
+                pass
+
+            try:
+                tmp_db = get_db_session()
+                try:
+                    msgs = tmp_db.query(Message).filter(
+                        Message.conversation_id == conversation_id
+                    ).order_by(desc(Message.created_at)).limit(limit).all()
+                    return msgs[::-1]
+                finally:
+                    try:
+                        tmp_db.close()
+                    except Exception:
+                        pass
+            except Exception:
+                logger.exception("Failed to fetch conversation history using temporary session")
+                raise
     
     def update_conversation_timestamp(self, conversation_id: int) -> None:
         """Update conversation's updated_at timestamp."""

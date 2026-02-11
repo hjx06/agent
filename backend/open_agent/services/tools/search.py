@@ -5,7 +5,7 @@ from open_agent.utils.logger import get_logger
 
 logger = get_logger("search_tool")
 
-from langchain.tools import BaseTool
+from langchain_core.tools import BaseTool
 from langchain_community.tools.tavily_search import TavilySearchResults
 from pydantic import BaseModel, Field, PrivateAttr
 from typing import Optional, Type, ClassVar

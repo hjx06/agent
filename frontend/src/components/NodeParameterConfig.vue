@@ -551,7 +551,7 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
   margin: 0 0 16px 0;
   font-size: 15px;
   font-weight: 600;
-  color: #e2e8f0;
+  color: #1e3a8a;
 }
 
 .parameter-list {
@@ -561,12 +561,13 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 }
 
 .parameter-item {
-  background: #3e4c5a;
-  border: 1px solid #64748b;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 16px;
   transition: all 0.2s;
   position: relative;
+  box-shadow: 0 1px 3px rgba(30, 58, 138, 0.06);
 }
 
 .remove-btn-icon {
@@ -576,7 +577,7 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
   width: 24px;
   height: 24px;
   border: none;
-  background: rgba(239, 68, 68, 0.1);
+  background: rgba(239, 68, 68, 0.08);
   color: #ef4444;
   border-radius: 50%;
   cursor: pointer;
@@ -585,11 +586,11 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
   justify-content: center;
   font-size: 12px;
   transition: all 0.2s;
-  opacity: 0.7;
+  opacity: 0.8;
 }
 
 .remove-btn-icon:hover {
-  background: rgba(239, 68, 68, 0.2);
+  background: rgba(239, 68, 68, 0.15);
   opacity: 1;
   transform: scale(1.1);
 }
@@ -604,11 +605,11 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
   max-width: 100%;
   box-sizing: border-box;
   padding: 12px;
-  border: 1px solid #64748b;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
   font-size: 14px;
-  background: #475569;
-  color: #e2e8f0;
+  background: #ffffff;
+  color: #2d3748;
   resize: vertical;
   min-height: 120px;
   font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
@@ -617,8 +618,8 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 
 .prompt-textarea:focus {
   outline: none;
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.2);
+  border-color: #2962ff;
+  box-shadow: 0 0 0 2px rgba(41, 98, 255, 0.15);
 }
 
 .variable-selector {
@@ -626,10 +627,10 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
   top: 100%;
   left: 0;
   right: 0;
-  background: #374151;
-  border: 1px solid #64748b;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 12px rgba(30, 58, 138, 0.1);
   z-index: 1000;
   max-height: 200px;
   overflow-y: auto;
@@ -649,25 +650,26 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 }
 
 .variable-item:hover {
-  background: #4b5563;
+  background: #e8f5fd;
 }
 
 .variable-name {
-  color: #e2e8f0;
+  color: #1e3a8a;
   font-size: 13px;
 }
 
 .variable-type {
-  color: #94a3b8;
+  color: #607d8b;
   font-size: 11px;
-  background: #64748b;
+  background: #e8f5fd;
   padding: 2px 6px;
   border-radius: 4px;
+  border: 1px solid #a7d9ff;
 }
 
 .parameter-item:hover {
-  border-color: #8b5cf6;
-  box-shadow: 0 2px 8px rgba(139, 92, 246, 0.1);
+  border-color: #a7d9ff;
+  box-shadow: 0 2px 8px rgba(41, 98, 255, 0.08);
 }
 
 .parameter-header {
@@ -682,11 +684,11 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 
 .param-name {
   padding: 8px 12px;
-  border: 1px solid #64748b;
+  border: 1px solid #e2e8f0;
   border-radius: 4px;
   font-size: 13px;
-  background: #475569;
-  color: #e2e8f0;
+  background: #ffffff;
+  color: #2d3748;
   min-height: 36px;
   box-sizing: border-box;
   width: 100%;
@@ -695,11 +697,11 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 
 .param-type {
   padding: 8px 12px;
-  border: 1px solid #64748b;
+  border: 1px solid #e2e8f0;
   border-radius: 4px;
   font-size: 13px;
-  background: #475569;
-  color: #e2e8f0;
+  background: #ffffff;
+  color: #2d3748;
   min-height: 36px;
   box-sizing: border-box;
   width: 100%;
@@ -714,9 +716,9 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 
 .remove-btn {
   padding: 6px 12px;
-  border: 1px solid #64748b;
-  background: transparent;
-  color: #94a3b8;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #4a5568;
   border-radius: 4px;
   cursor: pointer;
   display: flex;
@@ -730,7 +732,7 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 .remove-btn:hover {
   border-color: #ef4444;
   color: #ef4444;
-  background: rgba(239, 68, 68, 0.1);
+  background: rgba(239, 68, 68, 0.08);
 }
 
 .parameter-details {
@@ -742,11 +744,11 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 .param-description {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid #64748b;
+  border: 1px solid #e2e8f0;
   border-radius: 4px;
   font-size: 13px;
-  background: #475569;
-  color: #e2e8f0;
+  background: #ffffff;
+  color: #2d3748;
   min-height: 36px;
   box-sizing: border-box;
   resize: vertical;
@@ -767,7 +769,7 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: #cbd5e1;
+  color: #4a5568;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -775,17 +777,17 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 .checkbox-label input[type="checkbox"] {
   width: 16px;
   height: 16px;
-  accent-color: #8b5cf6;
+  accent-color: #2962ff;
   flex-shrink: 0;
 }
 
 .param-default {
   padding: 8px 12px;
-  border: 1px solid #64748b;
+  border: 1px solid #e2e8f0;
   border-radius: 4px;
   font-size: 13px;
-  background: #475569;
-  color: #e2e8f0;
+  background: #ffffff;
+  color: #2d3748;
   min-height: 36px;
   box-sizing: border-box;
   width: 100%;
@@ -796,7 +798,7 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 
 .variable-label {
   font-size: 13px;
-  color: #cbd5e1;
+  color: #4a5568;
   white-space: nowrap;
   margin-right: 8px;
 }
@@ -811,11 +813,11 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 .variable-select {
   flex: 1;
   padding: 8px 12px;
-  border: 1px solid #64748b;
+  border: 1px solid #e2e8f0;
   border-radius: 4px;
   font-size: 13px;
-  background: #475569;
-  color: #e2e8f0;
+  background: #ffffff;
+  color: #2d3748;
   min-height: 36px;
   box-sizing: border-box;
   width: 100%;
@@ -831,11 +833,11 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
   max-width: 100%;
   box-sizing: border-box;
   padding: 8px 12px;
-  border: 1px solid #64748b;
+  border: 1px solid #e2e8f0;
   border-radius: 4px;
   font-size: 13px;
-  background: #475569;
-  color: #e2e8f0;
+  background: #ffffff;
+  color: #2d3748;
   min-height: 36px;
 }
 
@@ -843,9 +845,9 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 
 .add-btn {
   padding: 12px 16px;
-  border: 2px dashed #64748b;
-  background: transparent;
-  color: #94a3b8;
+  border: 2px dashed #a7d9ff;
+  background: rgba(232, 245, 253, 0.6);
+  color: #1e3a8a;
   border-radius: 8px;
   cursor: pointer;
   display: flex;
@@ -859,10 +861,11 @@ const insertVariable = (variable: { key: string; label: string; type: string }) 
 }
 
 .add-btn:hover {
-  border-color: #8b5cf6;
-  color: #8b5cf6;
-  background: rgba(139, 92, 246, 0.1);
+  border-color: #2962ff;
+  color: #2962ff;
+  background: rgba(232, 245, 253, 0.9);
   transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(41, 98, 255, 0.12);
 }
 
 /* 响应式设计 */

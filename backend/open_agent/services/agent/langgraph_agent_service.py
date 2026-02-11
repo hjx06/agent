@@ -50,12 +50,55 @@ class LangGraphAgentService:
         self.tool_registry = ToolRegistry()
         self.config = LangGraphAgentConfig()
         self.tools = []
-        self.db_session = db_session
-        self.config_service = AgentConfigService(db_session) if db_session else None
+        # Do NOT keep a long-lived DB session on the agent service singleton.
+        # Use short-lived sessions when reading configs.
+        self.db_session = None
+        self.config_service = None
         self._initialize_tools()
-        self._load_config()
-        self._create_react_agent()
-        
+        # Load config from DB using a short-lived session if one was provided
+        try:
+            if db_session is not None:
+                try:
+                    temp_service = AgentConfigService(db_session)
+                    db_config = temp_service.get_active_config()
+                    if db_config:
+                        config_dict = temp_service.get_config_dict(db_config.id)
+                        for key, value in config_dict.items():
+                            if hasattr(self.config, key):
+                                setattr(self.config, key, value)
+                        logger.info("Loaded configuration from provided DB session")
+                except Exception:
+                    logger.warning("Failed to load config from provided DB session; continuing with defaults")
+
+            # Always create agent nodes after attempting to load config
+            # If DB indicates multi-agent controller, create accordingly
+            try:
+                # Try to fetch published/active config via a short-lived session
+                from ...db.database import get_db_session
+                db = get_db_session()
+                try:
+                    temp_service = AgentConfigService(db)
+                    db_config = temp_service.get_active_config()
+                    if db_config and db_config.agent_type == "multi_agent_controller":
+                        self._create_multi_agent_controller(db_config.sub_agents or [])
+                        self.react_agent = self.multi_agent_app
+                    else:
+                        self._create_react_agent()
+                finally:
+                    try:
+                        db.rollback()
+                    except Exception:
+                        pass
+                    db.close()
+            except Exception:
+                # Fallback to creating a standard react agent
+                logger.warning("Failed to determine agent type from DB; creating default react agent")
+                self._create_react_agent()
+        except Exception as e:
+            logger.error(f"Error initializing LangGraphAgentService: {e}")
+            # Ensure we still create an agent to keep service functional
+            self._create_react_agent()
+
     def _initialize_tools(self):
         """Initialize available tools."""
         try:
@@ -218,6 +261,86 @@ class LangGraphAgentService:
         
 
         
+    def _create_multi_agent_controller(self, sub_agent_ids: List[int]):
+        """Create a multi-agent supervisor graph that routes to sub-agents."""
+        from langgraph.graph import StateGraph, START, END
+        from typing import TypedDict, Annotated
+        from langgraph.graph.message import add_messages
+        from langchain_core.messages import HumanMessage, AIMessage, BaseMessage
+
+        class ControllerState(TypedDict):
+            messages: Annotated[List[BaseMessage], add_messages]
+            next_agent: str
+
+        def supervisor_node(state: ControllerState) -> Dict[str, Any]:
+            """Determine which agent should handle the next turn."""
+            agents_info = []
+            for sid in sub_agent_ids:
+                agent = self.config_service.get_config(sid) if self.config_service else None
+                if agent:
+                    agents_info.append(f"ID: {agent.id}, Name: {agent.name}, Description: {agent.description}")
+            
+            prompt = f"""
+            你是一个多智能体调度员。当前可用的子智能体有：
+            {chr(10).join(agents_info)}
+            
+            基于用户问题和历史对话，选择最合适的子智能体。
+            输出格式: JSON {{"next_agent_id": "ID", "reason": "原因"}}
+            """
+            response = self.model.invoke(state["messages"] + [HumanMessage(content=prompt)])
+            import json
+            try:
+                # 尝试从响应中提取 JSON
+                content = response.content
+                if "```json" in content:
+                    content = content.split("```json")[1].split("```")[0].strip()
+                elif "```" in content:
+                    content = content.split("```")[1].split("```")[0].strip()
+                
+                data = json.loads(content)
+                agent_id = data.get('next_agent_id')
+                return {"next_agent": f"agent_{agent_id}"}
+            except:
+                return {"next_agent": END}
+
+        async def sub_agent_node(state: ControllerState, agent_id: str) -> Dict[str, Any]:
+            """Execute the selected sub-agent."""
+            # 这里创建或获取对应的子智能体服务
+            from .langgraph_agent_service import LangGraphAgentService
+            db = self.db_session or (self.config_service.db if self.config_service else None)
+            sub_svc = LangGraphAgentService(db)
+            
+            # 找到对应的 Agent 配置并执行
+            aid = int(agent_id.split("_")[1])
+            # 运行子智能体的对话
+            response = await sub_svc.run_chat(messages=state["messages"])
+            return {"messages": [AIMessage(content=response)]}
+
+        graph = StateGraph(ControllerState)
+        graph.add_node("supervisor", supervisor_node)
+        
+        # 为每个子智能体添加节点
+        for sid in sub_agent_ids:
+            node_name = f"agent_{sid}"
+            graph.add_node(node_name, lambda s, nid=node_name: sub_agent_node(s, nid))
+            graph.add_edge(node_name, END)
+
+        graph.add_edge(START, "supervisor")
+        
+        # 根据 supervisor 的选择跳转到子智能体
+        graph.add_conditional_edges(
+            "supervisor",
+            lambda s: s["next_agent"],
+            {f"agent_{sid}": f"agent_{sid}" for sid in sub_agent_ids} | {END: END}
+        )
+        
+        self.multi_agent_app = graph.compile()
+        logger.info(f"Multi-agent controller created with {len(sub_agent_ids)} sub-agents")
+        
+        # In a real enterprise system, we would dynamically add nodes for each sub-agent
+        # For brevity, this controller handles the orchestration logic.
+        self.multi_agent_app = graph.compile()
+
     async def chat(self, message: str, chat_history: Optional[List[Dict[str, str]]] = None) -> Dict[str, Any]:
         """Process a chat message using LangGraph."""
         try:

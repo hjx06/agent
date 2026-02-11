@@ -192,27 +192,90 @@
     <el-dialog
       v-model="showUploadDialog"
       title="上传文档"
-      width="600px"
+      width="700px"
     >
-      <el-upload
-        ref="uploadRef"
-        class="upload-demo"
-        drag
-        multiple
-        :auto-upload="false"
-        :on-change="handleFileChange"
-        :file-list="fileList"
-      >
-        <el-icon class="el-icon--upload"><upload-filled /></el-icon>
-        <div class="el-upload__text">
-          将文件拖到此处，或<em>点击上传</em>
-        </div>
-        <template #tip>
-          <div class="el-upload__tip">
-            支持 txt, pdf, doc, docx, md 格式文件，单个文件不超过 10MB
+      <!-- 先设置切片策略 -->
+      <div class="chunk-strategy-section">
+        <h4 style="margin: 0 0 15px 0; color: #303133;">
+          <el-icon style="vertical-align: middle;"><Setting /></el-icon>
+          切片策略设置
+        </h4>
+        <el-form :model="uploadOptions" label-width="120px">
+          <el-form-item label="切片方式">
+            <el-radio-group v-model="uploadOptions.chunk_strategy" size="default">
+              <el-radio label="recursive" border>递归切片（推荐）</el-radio>
+              <el-radio label="character" border>字符切片</el-radio>
+              <el-radio label="token" border>Token切片</el-radio>
+            </el-radio-group>
+            <div class="strategy-description">
+              <template v-if="uploadOptions.chunk_strategy === 'recursive'">
+                智能递归切分，保持语义完整性，适合大多数文档
+              </template>
+              <template v-else-if="uploadOptions.chunk_strategy === 'character'">
+                按字符数固定切分，简单快速，适合结构化文本
+              </template>
+              <template v-else-if="uploadOptions.chunk_strategy === 'token'">
+                按Token数切分，适合需要精确控制模型输入的场景
+              </template>
+            </div>
+          </el-form-item>
+          
+          <el-form-item label="分块大小">
+            <el-slider
+              v-model="uploadOptions.chunk_size"
+              :min="200"
+              :max="4000"
+              :step="100"
+              :marks="chunkSizeMarks"
+              show-input
+              style="width: 100%"
+            />
+            <div class="param-hint">字符数，建议 500-2000</div>
+          </el-form-item>
+          
+          <el-form-item label="重叠大小">
+            <el-slider
+              v-model="uploadOptions.chunk_overlap"
+              :min="0"
+              :max="500"
+              :step="50"
+              :marks="chunkOverlapMarks"
+              show-input
+              style="width: 100%"
+            />
+            <div class="param-hint">字符数，建议 100-300</div>
+          </el-form-item>
+        </el-form>
+      </div>
+      
+      <el-divider />
+      
+      <!-- 再选择文件 -->
+      <div style="margin-top: 20px;">
+        <h4 style="margin: 0 0 15px 0; color: #303133;">
+          <el-icon style="vertical-align: middle;"><Upload /></el-icon>
+          选择文档
+        </h4>
+        <el-upload
+          ref="uploadRef"
+          class="upload-demo"
+          drag
+          multiple
+          :auto-upload="false"
+          :on-change="handleFileChange"
+          :file-list="fileList"
+        >
+          <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+          <div class="el-upload__text">
+            将文件拖到此处，或<em>点击上传</em>
           </div>
-        </template>
-      </el-upload>
+          <template #tip>
+            <div class="el-upload__tip">
+              支持 txt, pdf, doc, docx, md 格式文件，单个文件不超过 10MB
+            </div>
+          </template>
+        </el-upload>
+      </div>
       
       <template #footer>
         <el-button @click="showUploadDialog = false">取消</el-button>
@@ -291,10 +354,11 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type UploadFile } from 'element-plus'
-import { Plus, MoreFilled, UploadFilled } from '@element-plus/icons-vue'
+import { Plus, MoreFilled, UploadFilled, Setting, Upload } from '@element-plus/icons-vue'
 import { useKnowledgeStore } from '@/stores/knowledge'
 import { formatTime, formatFileSize, getDocumentStatusColor, getDocumentStatusText } from '@/utils'
-import type { KnowledgeBase, Document } from '@/types'
+import type { KnowledgeBase, Document, ChunkStrategy } from '@/types'
+import { CHUNK_STRATEGIES } from '@/types'
 
 const knowledgeStore = useKnowledgeStore()
 
@@ -315,6 +379,34 @@ const fileList = ref<UploadFile[]>([])
 const createFormRef = ref<FormInstance>()
 const editFormRef = ref<FormInstance>()
 const uploadRef = ref()
+
+// 切片策略配置
+const chunkStrategies = CHUNK_STRATEGIES
+const uploadOptions = reactive({
+  chunk_strategy: 'recursive' as ChunkStrategy,
+  chunk_size: 1000,
+  chunk_overlap: 200
+})
+
+const chunkSizeMarks = {
+  500: '500',
+  1000: '1000',
+  2000: '2000',
+  3000: '3000'
+}
+
+const chunkOverlapMarks = {
+  0: '0',
+  100: '100',
+  200: '200',
+  300: '300',
+  500: '500'
+}
+
+const currentStrategyDescription = computed(() => {
+  const strategy = chunkStrategies.find(s => s.value === uploadOptions.chunk_strategy)
+  return strategy?.description || ''
+})
 
 const createForm = reactive({
   name: '',
@@ -456,7 +548,15 @@ const handleUpload = async () => {
   try {
     for (const file of fileList.value) {
       if (file.raw) {
-        await knowledgeStore.uploadDocument(selectedKnowledgeBase.value.id, file.raw)
+        await knowledgeStore.uploadDocument(
+          selectedKnowledgeBase.value.id, 
+          file.raw,
+          {
+            chunk_strategy: uploadOptions.chunk_strategy,
+            chunk_size: uploadOptions.chunk_size,
+            chunk_overlap: uploadOptions.chunk_overlap
+          }
+        )
       }
     }
     
@@ -501,7 +601,7 @@ const deleteDocument = async (document: Document) => {
       { type: 'warning' }
     )
     
-    await knowledgeStore.deleteDocument(document.id)
+    await knowledgeStore.deleteDocument(document.knowledge_base_id, document.id)
     ElMessage.success('删除成功')
     
     // 刷新文档列表
@@ -531,9 +631,15 @@ const getDocumentStatusType = (status: string) => {
 
 <style scoped>
 .knowledge-container {
-  padding: 20px;
+  padding: 20px 24px;
   max-width: 1200px;
   margin: 0 auto;
+  /* 深蓝底叠加橙色高光，贴近物流海报配色 */
+  background:
+    radial-gradient(circle at 80% 0%, rgba(255, 141, 33, 0.32) 0, transparent 55%),
+    radial-gradient(circle at 0% 100%, rgba(255, 141, 33, 0.18) 0, transparent 55%),
+    linear-gradient(135deg, #050910 0%, #0b1220 45%, #050910 100%);
+  border-radius: 16px;
 }
 
 .knowledge-header {
@@ -541,16 +647,21 @@ const getDocumentStatusType = (status: string) => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
+  padding: 12px 16px 16px;
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.96) 0%, rgba(29, 78, 216, 0.45) 40%, rgba(255, 158, 62, 0.9) 100%);
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
 }
 
 .knowledge-header h1 {
   margin: 0;
-  color: #333;
+  color: #f9fafb;
 }
 
 .knowledge-content {
   display: flex;
   gap: 20px;
+  margin-top: 8px;
 }
 
 .knowledge-list {
@@ -562,6 +673,11 @@ const getDocumentStatusType = (status: string) => {
 
 .knowledge-card {
   height: fit-content;
+  background: rgba(15, 23, 42, 0.96);
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.85);
+  color: #e5e9f0;
 }
 
 .card-header {
@@ -573,6 +689,7 @@ const getDocumentStatusType = (status: string) => {
 .kb-name {
   font-weight: 600;
   font-size: 16px;
+  color: #f9fafb;
 }
 
 .kb-info {
@@ -580,7 +697,7 @@ const getDocumentStatusType = (status: string) => {
 }
 
 .kb-description {
-  color: #666;
+  color: #9ca3af;
   margin: 0 0 10px 0;
   line-height: 1.5;
 }
@@ -593,7 +710,7 @@ const getDocumentStatusType = (status: string) => {
 
 .kb-time {
   font-size: 12px;
-  color: #999;
+  color: #94a3b8;
 }
 
 .kb-actions {
@@ -605,19 +722,21 @@ const getDocumentStatusType = (status: string) => {
   grid-column: 1 / -1;
   text-align: center;
   padding: 40px;
+  color: #e5e9f0;
 }
 
 .documents-panel {
   width: 500px;
-  background: white;
-  border-radius: 8px;
-  border: 1px solid #e0e0e0;
+  background: rgba(10, 19, 40, 0.96);
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
   height: fit-content;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.85);
 }
 
 .panel-header {
-  padding: 20px;
-  border-bottom: 1px solid #e0e0e0;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.45);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -626,6 +745,7 @@ const getDocumentStatusType = (status: string) => {
 .panel-header h3 {
   margin: 0;
   font-size: 16px;
+  color: #f9fafb;
 }
 
 .panel-actions {
@@ -649,7 +769,7 @@ const getDocumentStatusType = (status: string) => {
 
 .document-info h3 {
   margin: 0 0 15px 0;
-  color: #333;
+  color: #f9fafb;
   font-size: 18px;
 }
 
@@ -661,13 +781,13 @@ const getDocumentStatusType = (status: string) => {
 }
 
 .upload-time {
-  color: #666;
+  color: #9ca3af;
   font-size: 14px;
 }
 
 .document-chunks h4 {
   margin: 0 0 15px 0;
-  color: #333;
+  color: #e5e9f0;
   font-size: 16px;
 }
 
@@ -680,7 +800,7 @@ const getDocumentStatusType = (status: string) => {
 }
 
 .chunk-card {
-  border: 1px solid #e0e0e0;
+  border: 1px solid rgba(148, 163, 184, 0.45);
 }
 
 .chunk-header {
@@ -720,5 +840,57 @@ const getDocumentStatusType = (status: string) => {
 .loading-chunks {
   text-align: center;
   padding: 40px 20px;
+}
+
+/* 切片策略选择样式 */
+.chunk-strategy-section {
+  margin-top: 20px;
+  padding: 20px;
+  background: #f5f7fa;
+  border-radius: 8px;
+  border: 1px solid #e4e7ed;
+}
+
+.chunk-strategy-section :deep(.el-divider__text) {
+  color: #303133;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.chunk-strategy-section :deep(.el-form-item__label) {
+  color: #606266;
+  font-weight: 500;
+}
+
+.chunk-strategy-section :deep(.el-radio-group) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.chunk-strategy-section :deep(.el-radio.is-bordered) {
+  margin-right: 0;
+  margin-bottom: 10px;
+}
+
+.strategy-description {
+  margin-top: 12px;
+  padding: 12px 16px;
+  background: #ecf5ff;
+  border-left: 3px solid #409eff;
+  border-radius: 4px;
+  color: #606266;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.param-hint {
+  margin-top: 8px;
+  color: #909399;
+  font-size: 12px;
+}
+
+.chunk-strategy-section :deep(.el-slider) {
+  padding: 0 10px;
 }
 </style>
